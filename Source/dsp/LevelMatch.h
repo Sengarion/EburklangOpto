@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Level Match (DECISIONS 2026-11-24): holds the output at the input's loudness, so a comparison
+// Level Match: holds the output at the input's loudness, so a comparison
 // with bypass isn't won by level alone. No JUCE in Source/dsp/.
 
 #include "DSPCommon.h"

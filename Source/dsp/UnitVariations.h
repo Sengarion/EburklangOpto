@@ -3,7 +3,7 @@
 
 #pragma once
 
-// 25 variations of the unit (DECISIONS 2026-12-23): a stereo CL 1B is two mono boxes, and no two opto
+// 25 variations of the unit: a stereo CL 1B is two mono boxes, and no two opto
 // cells or tubes are equal. Every plugin instance owns two of these 25, one per channel, scaled by
 // the Tolerance setting. No JUCE in Source/dsp/.
 //
@@ -11,7 +11,7 @@
 // The table is fixed, so a given pair of units renders the same every time. Each column holds the
 // levels -12...12 once each, so the average of the 25 is the fitted model; the order was searched
 // for units far apart and columns uncorrelated. The table is part of the session format (the state
-// stores unit numbers): never reorder or change it after the first real session.
+// stores unit numbers): never reorder or change it.
 
 #include <array>
 #include <cstddef>
@@ -37,7 +37,9 @@ struct UnitVariations
 
     /** The most a unit differs from the fitted model, as a fraction, in UnitCharacter's order. Two
         units picked at random are 0.72 x this x 2 apart on average. At high GR the cell's strength
-        is the gain ratio itself: at most 20 log10(1.03 / 0.97) = 0.52 dB between two units. The
+        is the gain ratio itself: at most 20 log10(1.03 / 0.97) = 0.52 dB between two units. Where
+        GR depends on the timing too (short release, bass), their times add to that: a steady 1 kHz
+        tone at the default settings measures up to 0.66 dB. The
         audio-path entries leave the small-signal gain alone, so channels stay balanced while
         nothing compresses. */
     static constexpr std::array<double, 7> range{0.03, 0.15, 0.15, 0.15, 0.15, 0.15, 0.45};

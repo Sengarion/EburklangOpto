@@ -3,19 +3,19 @@
 
 #pragma once
 
-// The CL 1B audio path (docs/RESEARCH_AND_PLAN.md §2, §4.1, §4.4, §4.5), one channel, at the
+// The CL 1B audio path, one channel, at the
 // processing (oversampled) rate, in volts. No JUCE in Source/dsp/.
 //
 //   x -> volts -> INPUT TRANSFORMER -> [detector tap] -> opto attenuator (gain from ControlPath)
 //     -> Gain (makeup) -> ECC83 common-cathode stage -> ECC82 push-pull -> OUTPUT TRANSFORMER
 //     -> back to x units
 //
-// Saturation per plan §3: the transformers are odd and LF-weighted (flux, via an emphasis pair
+// Saturation: the transformers are odd and LF-weighted (flux, via an emphasis pair
 // around a soft core); the ECC83 adds H2 and sees the signal after the opto, so transients the
 // opto hasn't caught yet hit it hardest; the push-pull stage is odd with a little even from tube
 // imbalance, and the Gain knob drives it.
 //
-// Heat (plan §3.3, off by default) moves the tubes' operating point with the GR; see
+// Heat (off by default) moves the tubes' operating point with the GR; see
 // outputStages().
 //
 // Analysis (the editor's Harmonics drawer, off by default): a clean twin of the whole path runs
@@ -25,11 +25,12 @@
 // harmonics, intermodulation and their effect on the fundamental. The gain riding itself (opto
 // ripple) is common to both, so it is not in the residual.
 //
-// Gain placement (plan §1.3 item 3), from the service manual's schematic (DECISIONS 2026-11-26):
+// Gain placement, from the service manual's schematic:
 // the Gain pot (100k log) is a passive attenuator between the gain-reduction element and the first
 // ECC83 grid, and the tube amplifier has a fixed gain (up to +30 dB). So both tube stages are
-// driven at the output's level, however that level is split between GR and Gain. The level constants are set from the spec sheet (§1.1) with the series expansions
-// noted at each; tests measure the results (Tests/dsp/AudioPathTests.cpp).
+// driven at the output's level, however that level is split between GR and Gain. The level constants
+// are set from the spec sheet with the series expansions noted at each; tests measure the results
+// (Tests/dsp/AudioPathTests.cpp).
 
 #include "DSPCommon.h"
 #include "TubeStage.h"
@@ -49,7 +50,7 @@ inline T softSaturate(T u) noexcept
 
 /** One transformer: flux pre-emphasis (rising 6 dB/oct below zeroHz, up to dcGainDb), a soft core
     at coreVolts, the exact de-emphasis, then the coupling high-pass and a first-order HF pole. The
-    emphasis pair is the identity while the core is linear (DynSat's shared framework). */
+    emphasis pair is the identity while the core is linear. */
 struct TransformerDesign
 {
     double emphasisZeroHz;
@@ -62,11 +63,11 @@ struct TransformerDesign
 struct AudioPathConstants
 {
     /** Each transformer's first-order HF pole, fitted to the dataset's sine sweeps
-        (tools/dataset/response.py; DECISIONS 2026-12-09): two coincident poles at 31.8 kHz give
+        (tools/dataset/response.py): two coincident poles at 31.8 kHz give
         -0.82 dB at 10 kHz and -2.90 dB at 20 kHz, -3 dB at 20.4 kHz, within 0.014 dB RMS of the
         recorded unit from 1.5 to 20.5 kHz. (The spec sheet's -3 dB at 25 kHz was the model's until
         then.) Where the pole is above 0.45 fs (no oversampling at 44.1/48 kHz) it is left out
-        rather than clamped lower (CLAUDE.md §3 rule 7), so Off stays flat to 20 kHz. */
+        rather than clamped lower, so Off stays flat to 20 kHz. */
     static constexpr double hfPoleHz = 31800.0;
 
     /** The pole's design matches the analog magnitude exactly here (makeMatchedOnePole): the top
@@ -85,7 +86,7 @@ struct AudioPathConstants
         spec's maximum input); at 1 kHz, +21 dBu, 0.001 %. HF pole: hfPoleHz. */
     static constexpr TransformerDesign inputTransformer{1000.0, 40.0, 2924.0, 2.0, hfPoleHz};
 
-    /** Output transformer: the main source of the spec's 0.15 % at 40 Hz (plan §4.5). Core 1680 V:
+    /** Output transformer: the main source of the spec's 0.15 % at 40 Hz. Core 1680 V:
         0.09 % at 40 Hz, +10 dBu. HF pole: hfPoleHz. */
     static constexpr TransformerDesign outputTransformer{1000.0, 40.0, 1680.0, 2.0, hfPoleHz};
 
@@ -194,8 +195,8 @@ private:
 using TransformerStage = BasicTransformerStage<double>;
 
 //==============================================================================
-/** ECC82 push-pull pair driving the output transformer, collapsed to a static curve (plan §4.4,
-    cost control): the halves' odd sum plus the even residue of their imbalance, DC-blocked. */
+/** ECC82 push-pull pair driving the output transformer, collapsed to a static curve (to
+    save CPU): the halves' odd sum plus the even residue of their imbalance, DC-blocked. */
 template <typename T>
 class BasicPushPullStage
 {
@@ -341,11 +342,11 @@ public:
     /** Everything after the input transformer, for the sample inputStage() just took. The
         makeup gain comes before the ECC83, as the hardware's Gain pot does.
 
-        heat (0...1, plan §3.3, non-authentic): a pre-gain of heat x GR (dB) into the tube chain
+        heat (0...1, not part of the hardware): a pre-gain of heat x GR (dB) into the tube chain
         and its exact inverse after it, so compression drives the tubes harder without moving the
         level. With GR = -20 log10(optoGain) that is optoGain^-heat before the ECC83 and
         optoGain^heat after the push-pull stage. At 1 the tubes see the uncompressed level. At 0
-        both gains are exactly 1, so the path is bit-identical to having no Heat at all (§9.7).
+        both gains are exactly 1, so the path is bit-identical to having no Heat at all.
         The output transformer stays outside, as does the input side: Heat must not feed the
         detector. */
     T outputStages(T optoGain, double makeupGain, double heat = 0.0) noexcept

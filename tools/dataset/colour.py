@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Colour check: the hardware's distortion against the plugin's, on the dataset (DECISIONS 2026-11-24).
+"""Colour check: the hardware's distortion against the plugin's, on the dataset.
 
 For each row of the test split, the hardware's output y and the plugin's output (rendered by the hidden
 "[colour]" test, Tests/plugin/ColourRenderTests.cpp) are each fitted, frame by frame (20 ms), as a 32-tap
@@ -14,7 +14,7 @@ The hardware's noise floor (recording chain included) comes from frames whose in
 
 The same leftover is also given in absolute terms (dBFS, median over the same frames). That separates colour from a
 fixed floor: the dataset has no makeup gain, so as GR grows the output falls and a constant floor rises against it
-(DECISIONS 2026-11-24, follow-up: the hardware's "extra dirt" at heavy GR is such a floor, about -85 dBFS).
+(the hardware's "extra dirt" at heavy GR is such a floor, about -85 dBFS).
 
 Usage:  .venv/bin/python -I tools/dataset/colour.py data/converted data/derived/colour_model_test.npy
 """

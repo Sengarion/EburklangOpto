@@ -3,7 +3,7 @@
 
 #pragma once
 
-// The oversampler (DECISIONS 2026-12-23, performance): the same cascade of half-band FIR stages as
+// The oversampler: the same cascade of half-band FIR stages as
 // juce::dsp::Oversampling (equiripple, integer latency) with the same coefficients, so the same
 // response and latency; samples differ from JUCE's by rounding only. JUCE computes one output sample
 // at a time and shifts its whole history for each; here the history stays in place and 16 output

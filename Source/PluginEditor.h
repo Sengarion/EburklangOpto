@@ -241,7 +241,7 @@ private:
 };
 } // namespace lustreopto::ui
 
-/** LustreOpto's editor (Phase 7): a rendered champagne rack panel. Knobs, selectors, toggles and the
+/** LustreOpto's editor: a rendered champagne rack panel. Knobs, selectors, toggles and the
     VU meter are children whose component IDs are their parameter IDs (the meter's is "vu");
     Oversampling and Tolerance are in the settings menu, opened from the top strip. The
     panel, its legends and scales are painted once into a cached image. */

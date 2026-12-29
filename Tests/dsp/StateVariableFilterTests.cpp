@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §9.13 (first bullet) and §5.7: StateVariableFilter (Simper / Zavalishin TPT SVF).
+// StateVariableFilter (Simper / Zavalishin TPT SVF).
 //
 // Reference (textbook, not read from DSPCommon.h): with w = 2 pi f_c, k = 1 / Q and s = j x w,
 // where
@@ -152,7 +151,7 @@ CaseResult measureCase(double rate, double requestedFc, double usedFc, double q)
 }
 } // namespace
 
-TEST_CASE("DSP 9.13 StateVariableFilter LP/BP/HP equal the prewarped bilinear transform of the "
+TEST_CASE("DSP StateVariableFilter LP/BP/HP equal the prewarped bilinear transform of the "
           "analog prototypes, 44.1 kHz ... 3.072 MHz, Q 0.618 / 0.7071 / 2 (< 1e-9)",
           "[dsp][svf][spec9]")
 {
@@ -215,7 +214,7 @@ TEST_CASE("DSP 9.13 StateVariableFilter LP/BP/HP equal the prewarped bilinear tr
     CHECK(cases > 100);
 }
 
-TEST_CASE("DSP 9.13 StateVariableFilter outputs sum to the input: LP + BP + HP = x (1e-14)",
+TEST_CASE("DSP StateVariableFilter outputs sum to the input: LP + BP + HP = x (1e-14)",
           "[dsp][svf][spec9]")
 {
     tst::DeterministicNoise noise(0x5AFEULL);
@@ -241,7 +240,7 @@ TEST_CASE("DSP 9.13 StateVariableFilter outputs sum to the input: LP + BP + HP =
     }
 }
 
-TEST_CASE("DSP 9.13 StateVariableFilter design clamps the corner to [1 mHz, 0.45 fs] and k = 1 / Q",
+TEST_CASE("DSP StateVariableFilter design clamps the corner to [1 mHz, 0.45 fs] and k = 1 / Q",
           "[dsp][svf][spec9]")
 {
     for (const double rate : {44100.0, 48000.0, 192000.0, 3072000.0})
@@ -283,7 +282,7 @@ TEST_CASE("DSP 9.13 StateVariableFilter design clamps the corner to [1 mHz, 0.45
     CHECK(std::abs(std::abs(r.bandpassAtCentre) - 1.0) < 1.0e-9);
 }
 
-TEST_CASE("DSP 9.13 StateVariableFilter: ic1 and ic2 reach exactly 0.0 after noise then silence "
+TEST_CASE("DSP StateVariableFilter: ic1 and ic2 reach exactly 0.0 after noise then silence "
           "with flushDenormals() every 512 samples",
           "[dsp][svf][spec9]")
 {

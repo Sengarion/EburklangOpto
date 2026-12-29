@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §9.5, "Emphasis identity": pre-emphasis -> de-emphasis with a linear core gives a
-// null better than -100 dB. Contract for the filters: §5.1 (shelving pair, core table, one shared
-// bilinear constant K).
+// Emphasis identity: pre-emphasis -> de-emphasis with a linear core gives a
+// null better than -100 dB. Contract for the filters: a shelving pair with one shared
+// bilinear constant K.
 //
-// Pass criterion: for each of the four §5.1 cores, at fs = base x factor with
+// Pass criterion: for each of the four cores in DSPTestSupport.h, at fs = base x factor with
 // base in {32000, 44100, 48000, 96000} and factor in {1, 2, 4, 8}:
 //
 //     null = 10 log10( sum (y - x)^2 / sum x^2 )  <  -100 dB
@@ -80,7 +79,7 @@ double identityNullDb(const dsp::FirstOrderCoeffs& preCoeffs, const dsp::FirstOr
 }
 } // namespace
 
-TEST_CASE("DSP 9.5 emphasis identity: null < -100 dB for every core at every rate",
+TEST_CASE("DSP emphasis identity: null < -100 dB for every core at every rate",
           "[dsp][spec9]")
 {
     const double baseRates[] = {32000.0, 44100.0, 48000.0, 96000.0};
@@ -133,7 +132,7 @@ TEST_CASE("DSP 9.5 emphasis identity: null < -100 dB for every core at every rat
     CHECK(worstNullDb < nullLimitDb);
 }
 
-TEST_CASE("DSP 9.5 emphasis identity: the null metric does detect a mismatched pair",
+TEST_CASE("DSP emphasis identity: the null metric does detect a mismatched pair",
           "[dsp][spec9]")
 {
     // Self-check of the measurement: a de-emphasis that is not the exact inverse of the

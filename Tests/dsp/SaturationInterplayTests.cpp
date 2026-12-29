@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Saturation interplay (docs/RESEARCH_AND_PLAN.md §3, §9.6, §9.7): Input Drive, compression and
+// Saturation interplay: Input Drive, compression and
 // Heat produce different saturation, at different points. The control path and the audio path run
 // together as the plugin runs them (one oversampled pipeline, 192 kHz). Expectations come from the
 // plan's mechanisms: transformer = odd and LF-weighted; FIXED's fast release ripples the gain on
@@ -121,7 +121,7 @@ long samples(double seconds)
 
 TEST_CASE("Drive with GR held off: odd, LF-weighted transformer saturation", "[interplay]")
 {
-    // Plan §9.6, first item. Threshold at the top (+20 dBu) and a +30 dBu tone (as from Input
+    // Threshold at the top (+20 dBu) and a +30 dBu tone (as from Input
     // Drive): the input transformer dominates.
     const auto measure = [](double hz)
     {
@@ -151,7 +151,7 @@ TEST_CASE("Drive with GR held off: odd, LF-weighted transformer saturation", "[i
 
 TEST_CASE("FIXED's fast release ripples on LF; a slower MANUAL setting doesn't", "[interplay]")
 {
-    // Plan §9.6, second item: a 50 Hz tone with about 12 dB of GR. FIXED (attack 0.06 ms,
+    // A 50 Hz tone with about 12 dB of GR. FIXED (attack 0.06 ms,
     // release 3 ms plus the cell's 10 ms) follows each half cycle, so the gain ripples at 100 Hz
     // and puts AM products on H3. MANUAL with Attack 30 ms and Release 0.5 s (markings) holds.
     const auto distortion = [](dsp::TimingMode mode, double& gr)
@@ -176,7 +176,7 @@ TEST_CASE("FIXED's fast release ripples on LF; a slower MANUAL setting doesn't",
 TEST_CASE("A slow-attack burst hits the ECC83 at its onset; H2 falls as GR settles",
           "[interplay]")
 {
-    // Plan §9.6, third item. Attack marked 300 ms (51 ms), a hot 1 kHz burst from silence. H2
+    // Attack marked 300 ms (51 ms), a hot 1 kHz burst from silence. H2
     // (ECC83 plus push-pull imbalance, both after the opto) in the first 10 ms against 0.6 s in.
     Chain chain(dsp::TimingMode::Manual, 300.0, 10.0, -10.0);
     const auto y = run(chain, amplitudeForDbu(20.0), 1000.0, 0.7, 0.1);
@@ -190,7 +190,7 @@ TEST_CASE("A slow-attack burst hits the ECC83 at its onset; H2 falls as GR settl
 
 TEST_CASE("Heat 0 is bit-identical to the path without Heat", "[interplay][heat]")
 {
-    // Plan §9.7.
+    // Heat is an extra: off, it must cost nothing at all.
     dsp::AudioPath a, b;
     a.prepare(fs);
     b.prepare(fs);

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""First look at the converted CL 1B data (docs/RESEARCH_AND_PLAN.md §7).
+"""First look at the converted CL 1B data.
 
 Answers: is x the same signal on every row (the input)? How are x and y aligned? Which z column moves gain reduction, and which
 moves the output's crest factor (attack)? Do train and test join up in time?

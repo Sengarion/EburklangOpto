@@ -111,7 +111,7 @@ LustreOptoAudioProcessor::LustreOptoAudioProcessor()
     levelMatchParam = apvts.getRawParameterValue(params::levelMatch);
 
     setUnits(UnitPool::get().draw());
-    startTimerHz(20);
+    startTimerHz(ticksPerSecond);
 }
 
 LustreOptoAudioProcessor::~LustreOptoAudioProcessor()
@@ -164,13 +164,15 @@ bool LustreOptoAudioProcessor::isOversamplingPending() const noexcept
            effectivePipeline(rate, choiceIndex(oversamplingParam, numPipelines)) != getActivePipeline();
 }
 
-void LustreOptoAudioProcessor::prepareToPlay(double sampleRate, int)
+void LustreOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
 {
     int latency = 0;
     {
         const juce::SpinLock::ScopedLockType engine(engineLock);
         preparedSampleRate.store(0.0);
         pipelineRate = sampleRate;
+        longestBlockSeconds.store(std::max(0, maximumBlockSize) / sampleRate);
+        lastBlockPlaying.store(false);
         numChannels = std::clamp(getMainBusNumInputChannels(), 1, 2);
 
         // Every factor within the cap, so a later change needs no allocation.
@@ -252,8 +254,14 @@ void LustreOptoAudioProcessor::releaseResources()
 
 void LustreOptoAudioProcessor::reset()
 {
-    const juce::SpinLock::ScopedLockType engine(engineLock);
-    resetState();
+    // CLAP hosts call this on the audio thread, so it never waits. If the message thread has the
+    // engine, the next block resets before it processes.
+    const juce::SpinLock::ScopedTryLockType engine(engineLock);
+
+    if (engine.isLocked())
+        resetState();
+    else
+        resetPending.store(true);
 }
 
 void LustreOptoAudioProcessor::resetState() noexcept
@@ -263,6 +271,7 @@ void LustreOptoAudioProcessor::resetState() noexcept
     if (!pipeline.built)
         return;
 
+    resetPending.store(false);
     units = getUnits();
     updateParameters();
     for (auto* ramp : {&driveGain, &makeupGain, &mix, &trimGain, &heat, &levelMatchAmount})
@@ -346,16 +355,25 @@ void LustreOptoAudioProcessor::timerCallback()
     updateFromMessageThread();
 }
 
+int LustreOptoAudioProcessor::idleTicksToCommit() const noexcept
+{
+    if (!lastBlockPlaying.load())
+        return 2;
+
+    return static_cast<int>(std::ceil((1.0 + 2.0 * longestBlockSeconds.load()) * ticksPerSecond));
+}
+
 void LustreOptoAudioProcessor::updateFromMessageThread()
 {
     // A host that stopped calling process (stopped transport, FX idle) isn't processing audio:
     // commit here. The try-lock keeps a process call that starts meanwhile out, and that call
     // outputs silence for its one block rather than waiting.
     const auto calls = processCalls.load(std::memory_order_relaxed);
-    idleTicks = calls == lastProcessCalls ? std::min(idleTicks + 1, idleTicksToCommit) : 0;
+    const int ticksNeeded = idleTicksToCommit();
+    idleTicks = calls == lastProcessCalls ? std::min(idleTicks + 1, ticksNeeded) : 0;
     lastProcessCalls = calls;
 
-    if (idleTicks >= idleTicksToCommit && preparedSampleRate.load() > 0.0 && !isNonRealtime() &&
+    if (idleTicks >= ticksNeeded && preparedSampleRate.load() > 0.0 && !isNonRealtime() &&
         isOversamplingPending())
     {
         const juce::SpinLock::ScopedTryLockType engine(engineLock);
@@ -454,11 +472,19 @@ void LustreOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool by
     if (buffer.getNumSamples() == 0 || !active().built)
         return;
 
+    if (resetPending.load(std::memory_order_relaxed))
+        resetState();
+
     // A playing transport or an offline render is audio in flight: oversampling waits for it.
     bool running = isNonRealtime();
     if (auto* playHead = getPlayHead())
         if (const auto position = playHead->getPosition())
             running = running || position->getIsPlaying() || position->getIsRecording();
+
+    lastBlockPlaying.store(running);
+    const double blockSeconds = buffer.getNumSamples() / pipelineRate;
+    if (blockSeconds > longestBlockSeconds.load(std::memory_order_relaxed))
+        longestBlockSeconds.store(blockSeconds);
 
     if (!running)
         commitOversampling();
@@ -573,7 +599,7 @@ void LustreOptoAudioProcessor::processChunk(float* const* main, int numMain,
     fillRamp(trimGain, trimRamp.data(), n);
 
     // A non-finite input sample would stay in the delay lines and the oversamplers' and models'
-    // filter states, so it becomes 0 before anything else sees it (CLAUDE.md §3.5).
+    // filter states, so it becomes 0 before anything else sees it.
     for (int ch = 0; ch < numMain; ++ch)
         if (!allFinite(main[ch], numSamples))
             for (int i = 0; i < numSamples; ++i)
@@ -837,7 +863,7 @@ void LustreOptoAudioProcessor::processPipeline(int numMain, int numKey, int numS
     pipeline.control.flushDenormals();
     pipeline.path.flushDenormals();
 
-    // A non-finite model output resets the pipeline and gives silence for the chunk (§3.5).
+    // A non-finite model output resets the pipeline and gives silence for the chunk.
     bool finite = true;
 
     for (int ch = 0; ch < numMain; ++ch)

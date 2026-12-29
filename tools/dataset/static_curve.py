@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Static compression curve of the CL 1B recordings (docs/RESEARCH_AND_PLAN.md §7.2, Phase 2 check).
+"""Static compression curve of the CL 1B recordings.
 
 Uses the 12 fastest-timing rows (attack and release knob index 0), one per threshold x ratio, and keeps only frames where the
 input level has been steady for a while, so the gain there is the static gain. Frames are split by crest factor into sine-like

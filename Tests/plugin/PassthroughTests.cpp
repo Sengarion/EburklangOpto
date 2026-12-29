@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Signal path at low level (docs/RESEARCH_AND_PLAN.md §2, §5): below the knee the plugin is unity
+// Signal path at low level: below the knee the plugin is unity
 // gain, delayed by exactly the latency it reports, for mono and stereo, with or without a
 // sidechain, at any block size, sample rate and oversampling choice.
 
@@ -13,9 +13,12 @@
 #include "FittedProcessor.h"
 #include "TestPlayHead.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <numbers>
+#include <thread>
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
@@ -135,14 +138,14 @@ TEST_CASE("Below the knee: unity gain at the reported latency, every oversamplin
     processor.prepareToPlay(sampleRate, 512);
     CHECK(processor.getActivePipeline() ==
           LustreOptoAudioProcessor::effectivePipeline(sampleRate, choice));
-    constexpr int delays[]{0, 49, 61, 65}; // measured FIR group delays, DECISIONS 2026-11-21
+    constexpr int delays[]{0, 49, 61, 65}; // JUCE's half-band cascades, whole samples
     CHECK(processor.getLatencySamples() == delays[processor.getActivePipeline()]);
     checkUnityAtLatency(processor, sampleRate, 512);
 }
 
 TEST_CASE("Oversampling is capped at a 384 kHz processing rate", "[oversampling]")
 {
-    // DynSat's table (its CLAUDE.md §6): choice Off / 2x / 4x / 8x -> pipeline index.
+    // base x factor <= 384 kHz: choice Off / 2x / 4x / 8x -> pipeline index.
     using P = LustreOptoAudioProcessor;
     const struct
     {
@@ -164,7 +167,7 @@ TEST_CASE("Oversampling waits while the transport plays and commits when it stop
 {
     const bool bypass = GENERATE(false, true);
     const int requested = GENERATE(0, 1, 3);
-    constexpr int delays[]{0, 49, 61, 65}; // measured FIR group delays, DECISIONS 2026-11-21
+    constexpr int delays[]{0, 49, 61, 65}; // JUCE's half-band cascades, whole samples
     FittedProcessor processor;
     lustreopto::test::TestPlayHead transport;
     transport.playing = true;
@@ -240,7 +243,7 @@ TEST_CASE("A host that stops calling process gets the change from the message th
     processor.updateFromMessageThread(); // a block arrived since the last tick: not idle
     REQUIRE(processor.isOversamplingPending());
 
-    for (int n = 0; n < LustreOptoAudioProcessor::idleTicksToCommit; ++n)
+    for (int n = 0; n < 25; ++n) // 1.25 s: longer than any pause between blocks while playing
         processor.updateFromMessageThread();
 
     if (offline)
@@ -258,6 +261,120 @@ TEST_CASE("A host that stops calling process gets the change from the message th
     processor.processBlock(buffer, midi);
     for (int i = 0; i < 256; ++i)
         REQUIRE_THAT(buffer.getSample(0, i), WithinAbs(i == delays[1] ? 0.1 : 0.0, 1e-7));
+}
+
+TEST_CASE("Oversampling stays put while the transport plays, however long the blocks are",
+          "[oversampling]")
+{
+    // A simulated clock: the host sends a block every blockSize / rate seconds, the message thread
+    // ticks every 50 ms. The second case is a host that works ahead: normal blocks, in bursts.
+    struct Host
+    {
+        double rate;
+        int blockSize;
+        int burst; ///< blocks sent back to back
+    };
+    const auto host = GENERATE(Host{44100.0, 512, 1}, Host{48000.0, 512, 80}, Host{44100.0, 8192, 1},
+                               Host{48000.0, 8192, 1}, Host{44100.0, 65536, 1}, Host{192000.0, 65536, 1});
+    CAPTURE(host.rate, host.blockSize, host.burst);
+    FittedProcessor processor;
+    lustreopto::test::TestPlayHead transport;
+    transport.playing = true;
+    processor.setPlayHead(&transport);
+    processor.prepareToPlay(host.rate, host.blockSize);
+    juce::AudioBuffer<float> buffer(2, host.blockSize);
+    juce::MidiBuffer midi;
+    const double period = host.burst * host.blockSize / host.rate;
+    constexpr double tick = 0.05;
+    double nextBlocks = 0.0;
+    auto* p = processor.getValueTreeState().getParameter("oversampling");
+    p->setValueNotifyingHost(0.0f);
+
+    for (double time = 0.013; time < 5.0 * period + 1.0; time += tick)
+    {
+        for (; nextBlocks <= time; nextBlocks += period)
+            for (int n = 0; n < host.burst; ++n)
+            {
+                buffer.clear();
+                processor.processBlock(buffer, midi);
+            }
+
+        processor.updateFromMessageThread();
+        REQUIRE(processor.isOversamplingPending());
+    }
+
+    // The host stops without another block: the change follows, a second and two blocks later.
+    const double wait = 1.0 + 2.0 * host.blockSize / host.rate;
+
+    for (double time = 0.0; time < wait + 2.0 * tick; time += tick)
+        processor.updateFromMessageThread();
+
+    CHECK_FALSE(processor.isOversamplingPending());
+    CHECK(processor.getLatencySamples() == 0);
+}
+
+TEST_CASE("After a stopped block, an idle host gets the change within 150 ms", "[oversampling]")
+{
+    FittedProcessor processor;
+    lustreopto::test::TestPlayHead transport; // stopped
+    processor.setPlayHead(&transport);
+    processor.prepareToPlay(48000.0, 8192);
+    juce::AudioBuffer<float> buffer(2, 8192);
+    juce::MidiBuffer midi;
+    buffer.clear();
+    processor.processBlock(buffer, midi);
+    processor.getValueTreeState().getParameter("oversampling")->setValueNotifyingHost(0.0f);
+
+    for (int n = 0; n < 3; ++n)
+        processor.updateFromMessageThread();
+
+    CHECK_FALSE(processor.isOversamplingPending());
+}
+
+TEST_CASE("reset() never waits for the engine lock, and still takes effect", "[realtime]")
+{
+    // CLAP hosts call reset() on the audio thread. prepareToPlay() holds the lock for most of its
+    // run, so a reset() that waited would take about as long.
+    FittedProcessor processor;
+    processor.prepareToPlay(48000.0, 512);
+    std::atomic<bool> preparing{true};
+    const auto now = [] { return juce::Time::getMillisecondCounterHiRes(); };
+    double prepareMs = 0.0;
+    std::thread other(
+        [&]
+        {
+            const double start = now();
+            for (int n = 0; n < 400; ++n)
+                processor.prepareToPlay(48000.0, 512);
+            prepareMs = (now() - start) / 400.0;
+            preparing = false;
+        });
+    std::vector<double> times;
+
+    while (preparing)
+    {
+        const double start = now();
+        processor.reset();
+        times.push_back(now() - start);
+    }
+
+    other.join();
+    std::sort(times.begin(), times.end());
+    REQUIRE(times.size() > 20);
+    INFO("prepareToPlay " << prepareMs << " ms, reset() 90th percentile "
+                          << times[times.size() * 9 / 10] << " ms, " << times.size() << " calls");
+    CHECK(times[times.size() * 9 / 10] < 0.2 * prepareMs);
+
+    // Nothing stored survives a reset().
+    juce::AudioBuffer<float> buffer(2, 512);
+    juce::MidiBuffer midi;
+    for (int i = 0; i < 512; ++i)
+        buffer.setSample(0, i, 0.5f);
+    processor.processBlock(buffer, midi);
+    processor.reset();
+    buffer.clear();
+    processor.processBlock(buffer, midi);
+    CHECK_FALSE(buffer.getMagnitude(0, 512) > 0.0f);
 }
 
 TEST_CASE("Main bus layouts: mono or stereo, input matching output; sidechain optional",

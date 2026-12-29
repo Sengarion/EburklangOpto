@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Level calibration and the CL 1B control ranges (docs/RESEARCH_AND_PLAN.md §1.1, §2.1, §6).
+// Level calibration and the CL 1B control ranges.
 // No JUCE in Source/dsp/. Parameters.h checks its ranges against these with static_asserts, so
 // the plugin's parameters and the DSP can't drift apart.
 
@@ -12,9 +12,9 @@
 
 namespace lustreopto::dsp
 {
-/** Level reference (§2.1): 0 VU = +4 dBu = -18 dBFS, so 0 dBFS = +22 dBu. Everything that
+/** Level reference: 0 VU = +4 dBu = -18 dBFS, so 0 dBFS = +22 dBu. Everything that
     talks in dBu (threshold, the spec-sheet THD targets) goes through these. The dataset's own
-    calibration is fitted later (§7.4) and may change dbuAtZeroDbfs. */
+    calibration is a separate, fitted value (StaticFit in GainComputer.h). */
 struct Calibration
 {
     static constexpr double dbuAtZeroDbfs = 22.0;
@@ -31,8 +31,7 @@ inline constexpr double dbfsToDbu(double dbfs) noexcept
     return dbfs + Calibration::dbuAtZeroDbfs;
 }
 
-/** Hardware control ranges and fixed timings, from the Lydkraft spec sheet and the manual
-    (§1.1). */
+/** Hardware control ranges and fixed timings, from the Lydkraft spec sheet and the manual. */
 struct HardwareRanges
 {
     static constexpr double thresholdMinDbu = -40.0;
@@ -51,8 +50,7 @@ struct HardwareRanges
 };
 
 /** Logarithmic knob law: position 0...1 (clamped) to a value in [min, max], equal ratios per
-    equal travel. Used for ratio, attack and release until the dataset fit (§7.4) gives the real
-    knob law. */
+    equal travel. Used for the ratio, attack and release markings. */
 inline double logKnobValue(double minValue, double maxValue, double position) noexcept
 {
     const double t = std::clamp(position, 0.0, 1.0);

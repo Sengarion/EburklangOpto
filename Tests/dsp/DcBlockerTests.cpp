@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §5.2/§5.5 (DC blockers after the Neve and M6 cores) and §9.10 (states reach exactly
-// 0.0): DcBlocker, the direct-form-I first-order high-pass s / (s + wc) in Source/dsp/DSPCommon.h.
+// DcBlocker, whose states must reach exactly 0.0 after silence: the direct-form-I
+// first-order high-pass s / (s + wc) in Source/dsp/DSPCommon.h.
 //
 // Expected values come from the analog prototype H(s) = s / (s + wc) seen through the bilinear
 // transform with s = K (1 - z^-1) / (1 + z^-1), K = wc / tan(pi fc / fs): the digital response at f
@@ -58,7 +57,7 @@ double relativeDifference(double a, double b)
 }
 } // namespace
 
-TEST_CASE("DSP 5.2/5.5 DcBlocker: -3.0103 dB at the corner, 0 at DC, 1 at Nyquist, matches "
+TEST_CASE("DSP DcBlocker: -3.0103 dB at the corner, 0 at DC, 1 at Nyquist, matches "
           "s/(s+wc) under the BLT",
           "[dsp][models]")
 {
@@ -127,7 +126,7 @@ TEST_CASE("DSP 5.2/5.5 DcBlocker: -3.0103 dB at the corner, 0 at DC, 1 at Nyquis
     }
 }
 
-TEST_CASE("DSP 4 DcBlocker clamps its corner to 0.45 fs", "[dsp][models]")
+TEST_CASE("DSP DcBlocker clamps its corner to 0.45 fs", "[dsp][models]")
 {
     const dsp::DcBlocker clamped = makeBlocker(30000.0, 44100.0);
     const dsp::DcBlocker limit = makeBlocker(0.45 * 44100.0, 44100.0);
@@ -181,7 +180,7 @@ ZeroRun runConstantInput(dsp::DcBlocker blocker, double rate, double input, doub
 }
 } // namespace
 
-TEST_CASE("DSP 9.10 DcBlocker: a constant input reaches exactly 0.0 output with flushDenormals() "
+TEST_CASE("DSP DcBlocker: a constant input reaches exactly 0.0 output with flushDenormals() "
           "every 512 samples",
           "[dsp][models][spec9]")
 {
@@ -231,7 +230,7 @@ TEST_CASE("DSP 9.10 DcBlocker: a constant input reaches exactly 0.0 output with 
     }
 }
 
-TEST_CASE("DSP 3.4 DcBlocker flushDenormals() zeroes states below 1e-20, reset() zeroes both",
+TEST_CASE("DSP DcBlocker flushDenormals() zeroes states below 1e-20, reset() zeroes both",
           "[dsp][models]")
 {
     for (const double sign : {1.0, -1.0})

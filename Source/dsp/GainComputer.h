@@ -3,13 +3,13 @@
 
 #pragma once
 
-// Static gain computer (docs/RESEARCH_AND_PLAN.md §4.3): detector level in, target gain reduction
+// Static gain computer: detector level in, target gain reduction
 // out. No JUCE in Source/dsp/.
 //
 // The curve keeps Lydkraft's threshold definition (the input level that gives exactly 1 dB of GR)
 // and uses a C1 quadratic knee on the input level. Its constants come from the dataset: first
-// tools/dataset/fit_static.py on steady sine frames (Phase 2), then refitted jointly with the
-// dynamics by tools/fit (2026-11-21 and 2026-12-23; docs/DECISIONS.md). The knee is very wide, and
+// tools/dataset/fit_static.py on steady sine frames, then refitted jointly with the
+// dynamics by tools/fit (2026-11-21 and 2026-12-23). The knee is very wide, and
 // the ratio knob's markings aren't the real ratios.
 
 #include "DSPCommon.h"
@@ -21,7 +21,7 @@ namespace lustreopto::dsp
 {
 /** Static-curve constants, refitted jointly with the dynamics over all programme material
     (tools/fit; held-out envelope error 0.818 dB). On the steady sine points of
-    GainComputerTests.cpp they score 0.606 dB RMS. The steady-sine-only Phase 2 fit (knee 26.95 dB,
+    GainComputerTests.cpp they score 0.606 dB RMS. The earlier steady-sine-only fit (knee 26.95 dB,
     slope 0.572 + 0.0446 (m - 2), offset 13.03 dBu) scored 0.478 over all steady sine frames but
     0.938 dB on the held-out programme. */
 struct StaticFit

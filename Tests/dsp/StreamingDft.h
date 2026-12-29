@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
 #pragma once
 
-// Long-sequence DFT helpers for the filter response tests (CLAUDE.md §9.13). No JUCE.
+// Long-sequence DFT helpers for the filter response tests. No JUCE.
 //
 // The impulse responses of the tape head bump (2 Hz leak) and of 20 Hz state-variable filters at
 // 3.072 MHz are millions of samples long, which tests::responseAt() (one cos and one sin per

@@ -3,13 +3,12 @@
 
 #pragma once
 
-// 12AX7 common-cathode stage, copied from DynSat @ f81a65d (Source/dsp/TubeStage.h/.cpp; its
-// CLAUDE.md §5.6) with the namespace changed. LustreOpto uses it for the CL 1B's ECC83 stage
-// (docs/RESEARCH_AND_PLAN.md §4.4) with drive 0, so the input is in grid volts. Changed constants:
-// input coupling 100 nF, cathode bypass 100 uF and output blocker 1.5 Hz (DynSat: 22 nF, 22 uF,
-// 10 Hz), so the stage stays flat down to the CL 1B's 5 Hz -3 dB point (§1.1). Section references
-// below are DynSat's. The sample loop was rewritten for speed (DECISIONS 2026-12-23, performance): the
-// same equations, with the cathode voltage relative to rest and no divisions.
+// 12AX7 common-cathode stage, shared with DynSat, an unpublished plugin by the same
+// maker. LustreOpto uses it for the CL 1B's ECC83 stage
+// with drive 0, so the input is in grid volts. Changed constants:
+// input coupling 100 nF, cathode bypass 100 uF and output blocker 1.5 Hz (there: 22 nF, 22 uF,
+// 10 Hz), so the stage stays flat down to the CL 1B's 5 Hz -3 dB point. The sample loop is written
+// for speed: the same equations, with the cathode voltage relative to rest and no divisions.
 
 #include "DSPCommon.h"
 
@@ -17,7 +16,7 @@
 
 namespace lustreopto::dsp
 {
-/** Starting values for the tube model (CLAUDE.md §5.6). Tune by ear. */
+/** Starting values for the tube model. Tune by ear. */
 struct TubeConstants
 {
     // Koren 12AX7.
@@ -31,8 +30,8 @@ struct TubeConstants
     static constexpr double supplyVolts = 250.0;      ///< B+
     static constexpr double plateOhms = 100.0e3;      ///< Rp
     static constexpr double cathodeOhms = 1.5e3;      ///< Rk
-    static constexpr double cathodeFarads = 100.0e-6; ///< Ck; DynSat 22 uF
-    static constexpr double couplingFarads = 100.0e-9; ///< Cc (input); DynSat 22 nF
+    static constexpr double cathodeFarads = 100.0e-6; ///< Ck
+    static constexpr double couplingFarads = 100.0e-9; ///< Cc (input)
     static constexpr double gridLeakOhms = 1.0e6;     ///< Rg
     static constexpr double gridStopperOhms = 68.0e3; ///< Rs
 
@@ -40,8 +39,8 @@ struct TubeConstants
     static constexpr double gridCurrentK = 1.0e-3; ///< A / V^1.5
     static constexpr double gridCurrentVt = 0.1;   ///< V
 
-    /** Skip the grid solve (no grid current) while Vg0 - Vk is below this. §5.6 suggests -0.5 V,
-        but Ig(-0.5 V) = 1.7e-8 A shifts Vg by 1.1 mV, a step of about -58 dBFS in the transfer
+    /** Skip the grid solve (no grid current) while Vg0 - Vk is below this. -0.5 V would
+        save more, but Ig = 1.7e-8 A there shifts Vg by 1.1 mV, a step of about -58 dBFS in the transfer
         curve at 0 % drive. At -1.0 V the step is about -124 dB. */
     static constexpr double gridSolveSkipVolts = -1.0;
 
@@ -53,7 +52,7 @@ struct TubeConstants
     static constexpr double lutMinVgk = -12.0;
     static constexpr double lutMaxVgk = 3.0;
 
-    /** Vin = x g * this (CLAUDE.md §5.6: full scale is 1 V at the input). */
+    /** Vin = x g * this (full scale is 1 V at the input). */
     static constexpr double voltsPerFullScale = 1.0;
 
     static constexpr double lutStep = (lutMaxVgk - lutMinVgk) / (lutSize - 1);
@@ -64,19 +63,19 @@ struct TubeConstants
     static constexpr double gridDivider = gridLeakOhms / (gridStopperOhms + gridLeakOhms);
 
     /** Output coupling capacitor. */
-    static constexpr double outputDcBlockerHz = 1.5; ///< DynSat 10 Hz
+    static constexpr double outputDcBlockerHz = 1.5;
 
     /** flushDenormals() snaps Vk to rest when it is this close. The forward-Euler update stalls
         about 4e-13 V from the rest point once its increment drops below half an ulp, which
-        otherwise leaves a constant of about -540 dB at the output (§9.10). */
+        otherwise leaves a constant of about -540 dB at the output. */
     static constexpr double restSnapVolts = 1.0e-9;
 };
 
-/** Koren triode plate current in amps (CLAUDE.md §5.6) for grid-cathode voltage vgk and
+/** Koren triode plate current in amps for grid-cathode voltage vgk and
     plate-cathode voltage vpk. Zero for vpk <= 0 or E1 <= 0. */
 double korenPlateCurrent(double vgk, double vpk) noexcept;
 
-/** Grid current in amps for grid-cathode voltage v (CLAUDE.md §5.6). */
+/** Grid current in amps for grid-cathode voltage v. */
 double gridCurrent(double v) noexcept;
 
 /** Quiescent operating point and plate LUT, shared by every TubeStage (they depend only on
@@ -160,7 +159,7 @@ Pair solveTubeGrid(Pair sourceVolts, Pair vg0, Pair cathodeVolts, Pair& gridAmps
 template <typename T>
 class BasicLinearTubeStage;
 
-/** 12AX7 common-cathode stage (CLAUDE.md §5.6), one channel (or two, for Pair), at the processing rate.
+/** 12AX7 common-cathode stage, one channel (or two, for Pair), at the processing rate.
     Per sample, with Vin = x g volts:
 
       1. Grid node: solve (Vin - V_Cc - Vg)/Rs - Vg/Rg - Ig(Vg - Vk) = 0 for Vg (Newton), unless

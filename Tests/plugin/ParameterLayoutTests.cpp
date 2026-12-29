@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Parameter set (docs/RESEARCH_AND_PLAN.md §6): IDs, names, ranges, defaults and choices, typed in
+// Parameter set: IDs, names, ranges, defaults and choices, typed in
 // from the plan's table rather than read back from Parameters.h.
 
 #include <catch2/catch_test_macros.hpp>

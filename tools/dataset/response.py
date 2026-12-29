@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Frequency response: the hardware's against the plugin's, on the dataset's sine sweeps (plan §7.2).
+"""Frequency response: the hardware's against the plugin's, on the dataset's sine sweeps.
 
 The training split's input holds two exponential sine sweeps, about 20 Hz to 20 kHz:
   A: 28.05-31.95 s, level rising from about -44 to -15 dBFS RMS;

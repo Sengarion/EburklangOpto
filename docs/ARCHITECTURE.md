@@ -1,0 +1,92 @@
+# Architecture and rules
+
+For anyone who reads or changes the code. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) describes the model itself, and the
+[wiki](https://github.com/Sengarion/LustreOpto/wiki) has the equations and constants.
+
+## Layout
+
+| Folder | Holds |
+|---|---|
+| `Source/dsp/` | The model: plain C++20, no JUCE |
+| `Source/` | The plugin around it: parameters, oversampling pipelines, state, interface |
+| `Tests/dsp/`, `Tests/plugin/` | Tests of the model without JUCE, and of the whole plugin |
+| `tools/fit/`, `tools/dataset/` | Fitting the model to the recordings |
+| `tools/release/` | Packing, validating and licence notices |
+
+`Source/dsp/` has no JUCE include paths in its test build, so a JUCE include there doesn't compile. This keeps the tests fast and the
+model usable elsewhere.
+
+## Two versions of every stage
+
+The stages are templates. They run on `double` (tests and fitting) or on `Pair`, two channels in one register (the plugin). Both
+come from the same equations. The plugin runs each stage as a short loop of its own; merging the loops makes them slower.
+
+`Pair` is built on Clang's vector types, so the plugin needs Clang on every system (clang-cl on Windows). Never put one in a `std::array`, or in a class that goes into one, without `alignas(Pair)`:
+Microsoft's library lowers the alignment, which crashes on Windows only (see `Source/dsp/Pair.h`).
+
+## Rules on the audio thread
+
+1. No allocation, no waiting for a lock, no blocking call. `ZeroAllocationTests` checks the first. Everything is allocated in
+   `prepareToPlay`.
+2. The message thread holds the engine lock while it changes the engine. The audio thread only tries that lock: a block that doesn't
+   get it is silent, and a `reset()` that doesn't get it is done at the next block.
+3. Audio is processed in chunks of at most 512 samples, whatever the host's block size.
+4. Every recursive state is flushed once per block, so silence ends at exactly zero and never in denormal numbers.
+5. A non-finite input sample becomes zero. If the model itself gives a non-finite value, the pipeline resets and that chunk is silent.
+   NaN or infinity never reaches the host.
+6. Parameters are read, and meters are written, through atomics.
+7. Bypass and channel linking are faded.
+
+Don't build with `-ffast-math`: the non-finite checks depend on normal floating-point rules.
+
+## Sample rates and oversampling
+
+- Filters are designed in Hz at the processing rate, with their frequency at most 0.45 times that rate.
+- The processing rate stays at or below 384 kHz, so at high sample rates a high oversampling choice uses a lower factor.
+- All four oversampling pipelines exist from `prepareToPlay` on; one is active. They use the half-band filters that JUCE designs, and
+  have JUCE's latency.
+- The factor changes only while no audio is processed for a playing transport, because it changes the latency. If the host keeps
+  calling the plugin with the transport stopped, the change happens at the next block. If the host stops calling, it happens after
+  0.1 seconds, or, when the last block was still playing, after one second plus two of the longest blocks: a host that works ahead can
+  be quiet for a while in the middle of playback. The envelope carries over.
+
+## Levels
+
+0 dBFS is +22 dBu, so 0 VU (+4 dBu) is -18 dBFS. The audio path works in volts. The threshold is the input level that gives 1 dB of gain
+reduction.
+
+## Choices that may look odd
+
+- **Feed-forward detection.** The hardware's detector taps its attenuator network. That network is in the code
+  (`Topology::Network`), but it fits the recordings less well: 0.93 dB against 0.82 dB error.
+- **No opto memory in Manual timing.** The recordings show none, so the fitted amount is zero. Fix/2A has a separate two-stage release,
+  which does remember.
+- **Drive doesn't change the compression.** The detector compensates for it.
+- **The transformers' top end is left out without oversampling** at 44.1 and 48 kHz: the pole lies above what the rate can represent.
+
+## Frozen for compatibility
+
+Sessions and automation depend on these, so they never change: the plugin's names and codes, parameter IDs, the order of choices,
+version hints and the table of 25 units (`Source/dsp/UnitVariations.h`). New parameters are appended with a higher version hint.
+A parameter's text must convert back to the same value.
+
+## Tests
+
+Expected values come from specifications, published figures or theory, never from running the code under test. The shipped model is
+Tolerance 0, so tests of the model use `Tests/plugin/FittedProcessor.h`.
+
+A change is ready when the build has no warnings outside `_deps`, all tests pass, and pluginval (strictness 10) and clap-validator
+report no failures or warnings.
+
+## Fitting
+
+The fitted constants come from `lustreopto-fit` (dynamics) and `tools/dataset/fit_static.py` (threshold curve), run on public recordings
+that aren't in this repository; [DATASET_SOURCE.md](DATASET_SOURCE.md) says where to get them. Change these constants only by fitting
+again, and compare the error on the test part:
+
+```bash
+build/lustreopto-fit data/converted eval --split test --seconds 61
+```
+
+The shipped model scores 0.8183 dB. The original recordings are Python pickles, which can run code when loaded: use only
+`tools/dataset/convert.py`, which refuses everything but plain arrays.

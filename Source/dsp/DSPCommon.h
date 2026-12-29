@@ -3,16 +3,13 @@
 
 #pragma once
 
-// DSP primitives, copied from DynSat (Source/dsp/DSPCommon.h at f81a65d) and trimmed to what
-// LustreOpto uses (DECISIONS 2026-11-24: the first-order LP/HP/AP designs, the HF emphasis, the
-// biquads, the envelope follower and controlInterval were dropped). No JUCE in Source/dsp/.
-// "CLAUDE.md §" references in this file point to DynSat's CLAUDE.md, where these were specified.
+// DSP primitives, shared with DynSat (an unpublished plugin by the same maker) and trimmed to what
+// LustreOpto uses. No JUCE in Source/dsp/.
 //
 // All filters run in double: coefficients and state. The flux emphasis poles sit very close
 // to z = 1 at high processing rates (High-Nickel's 12.6 Hz pole at 96 kHz x 8 has
 // 1 - p ≈ 1e-4). A float version of the pre -> de cascade nulls only to -109 dB there (M6),
-// 9 dB inside the §9.5 -100 dB limit; in double it nulls below -280 dB.
-// See docs/DECISIONS.md (Step 3).
+// only 9 dB inside the -100 dB limit EmphasisIdentityTests sets; in double it nulls below -280 dB.
 
 #include "Pair.h"
 
@@ -24,8 +21,7 @@ namespace lustreopto::dsp
 {
 inline constexpr double pi = std::numbers::pi;
 
-/** Every filter design frequency is clamped to at most this fraction of the processing rate
-    (CLAUDE.md §4). */
+/** Every filter design frequency is clamped to at most this fraction of the processing rate. */
 inline constexpr double maxDesignFrequencyRatio = 0.45;
 
 /** Lower bound for design frequencies, so that prewarping never divides by zero. */
@@ -33,7 +29,7 @@ inline constexpr double minDesignFrequencyHz = 1.0e-3;
 
 /** Recursive states smaller than this (-400 dB) are snapped to exactly zero by
     flushDenormal(), so that they reach 0 after silence instead of decaying through the
-    denormal range (CLAUDE.md §3.4, §9.10). */
+    denormal range. */
 inline constexpr double denormalFloor = 1.0e-20;
 
 /** Clamps a filter design frequency to [minDesignFrequencyHz, 0.45 * sampleRate]. */
@@ -57,11 +53,11 @@ inline double dbToGain(double decibels) noexcept
     return std::pow(10.0, decibels / 20.0);
 }
 
-/** Drive at 100 %, in dB (CLAUDE.md §4). */
+/** Drive at 100 %, in dB. */
 inline constexpr double maxDriveDb = 30.0;
 
 /** Drive 0...1 to the internal gain g = 10^(30 d / 20), so 1 ... 31.6. Every model computes
-    y = f(g x) / g with f'(0) = 1, so small-signal wet gain stays at unity (CLAUDE.md §4). */
+    y = f(g x) / g with f'(0) = 1, so small-signal wet gain stays at unity. */
 inline double driveGain(double drive) noexcept
 {
     return dbToGain(maxDriveDb * std::clamp(drive, 0.0, 1.0));
@@ -102,7 +98,7 @@ inline FirstOrderCoeffs firstOrderFromPole(double poleHz, double K, double hpGai
     return {g / (1.0 + g), hpGain, lpGain};
 }
 
-/** A pre-emphasis filter and its exact inverse (CLAUDE.md §5.1, §5.7). */
+/** A pre-emphasis filter and its exact inverse. */
 struct EmphasisPair
 {
     FirstOrderCoeffs pre;
@@ -128,7 +124,7 @@ inline EmphasisPair makeEmphasisPair(double zeroHz, double poleHz, double hfGain
             firstOrderFromPole(fz, K, 1.0 / hfGain, fp / (hfGain * fz))};
 }
 
-/** Transformer flux emphasis (CLAUDE.md §5.1): H_pre(s) = (s + wz) / (s + wz / dcGain). Gain is
+/** Transformer flux emphasis: H_pre(s) = (s + wz) / (s + wz / dcGain). Gain is
     dcGain at DC and 1 at high frequencies, rising +6 dB/oct towards low frequencies. The zero
     is clamped first, so the DC gain stays dcGain. */
 inline EmphasisPair makeLowFrequencyEmphasis(double zeroHz, double dcGain,
@@ -274,7 +270,7 @@ struct BasicStateVariableFilter
 using StateVariableFilter = BasicStateVariableFilter<double>;
 
 //==============================================================================
-// Matched one-pole low-pass (LustreOpto's, not DynSat's)
+// Matched one-pole low-pass (the transformers' top end)
 
 /** A first-order low-pass that keeps the analog 1 / (1 + s / wp) magnitude across the audio band
     when the pole sits near Nyquist, where the bilinear transform's zero at Nyquist pulls it down
@@ -352,7 +348,7 @@ using MatchedOnePole = BasicMatchedOnePole<double>;
 //==============================================================================
 // Crossfade
 
-/** Linear crossfade (CLAUDE.md §6). After start(), nextGain() returns the incoming gain
+/** Linear crossfade. After start(), nextGain() returns the incoming gain
     1/N, 2/N, ..., 1 over N samples; the outgoing gain is 1 - nextGain(), so the two always
     sum to 1. When idle, nextGain() returns 1. */
 class LinearCrossfade

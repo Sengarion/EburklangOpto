@@ -9,11 +9,11 @@
 
 #include <functional>
 
-/** LustreOpto parameter IDs, ranges, defaults and the APVTS layout (docs/RESEARCH_AND_PLAN.md §6).
+/** LustreOpto parameter IDs, ranges, defaults and the APVTS layout.
 
     Never rename an ID, reorder choices or change a version hint after the first real session:
     CLAP hashes the ID strings. Hosts also store choice values in sessions and automation.
-    Until then (see CLAUDE.md §0) everything here may still change.
+    They are frozen since the first public release (docs/ARCHITECTURE.md).
 */
 namespace lustreopto::params
 {
@@ -68,7 +68,7 @@ enum class SidechainSource
     External
 };
 
-/** How the two channels are compressed (DECISIONS 2026-11-24): one shared GR (Linked), each its
+/** How the two channels are compressed: one shared GR (Linked), each its
     own (Dual Mono), mid and side each their own (Mid/Side), or the mono sum on both outputs (Mono).
     Same order as dsp::StereoMode. */
 enum class StereoMode
@@ -103,7 +103,7 @@ enum class Meter
 
 using HW = lustreopto::dsp::HardwareRanges;
 
-/** Ranges and defaults (§6). Units: dB, dBu, ms, s, %. */
+/** Ranges and defaults. Units: dB, dBu, ms, s, %. */
 inline constexpr float inputDriveMinDb = -12.0f;
 inline constexpr float inputDriveMaxDb = 24.0f;
 inline constexpr float inputDriveDefaultDb = 0.0f;
@@ -143,7 +143,7 @@ constexpr bool same(float parameter, double dsp) noexcept
 }
 } // namespace detail
 
-// The parameter ranges are the hardware's (§1.1); keep both sides in step.
+// The parameter ranges are the hardware's; keep both sides in step.
 static_assert(detail::same(thresholdMinDbu, HW::thresholdMinDbu));
 static_assert(detail::same(thresholdMaxDbu, HW::thresholdMaxDbu));
 static_assert(detail::same(ratioMin, HW::ratioMin));
@@ -203,7 +203,7 @@ inline juce::NormalisableRange<float> logRange(float minValue, float maxValue)
             }};
 }
 
-/** Builds the full §6 parameter set. Units are part of the value text (CLAP shows only the text,
+/** Builds the full parameter set. Units are part of the value text (CLAP shows only the text,
     never the label), so no parameter sets a label. New parameters are appended. */
 inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout()
 {

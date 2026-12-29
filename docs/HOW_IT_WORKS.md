@@ -14,7 +14,8 @@ Everything from the input transformer to the output transformer, including the d
   stays the same.
 - **Gain** comes before the tubes, so make-up gain also sets how hard they work.
 - **Heat** isn't part of the hardware that was studied. It adds colour that follows the gain reduction, and is off by default.
-- **Oversampling** adds 0, 49, 61 or 65 samples of latency (Off, 2x, 4x, 8x), which the host compensates.
+- **Oversampling** adds 0, 49, 61 or 65 samples of latency (Off, 2x, 4x, 8x), which the host compensates. A change
+  takes effect when playback has stopped, never in the middle of it.
 
 ## Timing modes
 
@@ -40,6 +41,8 @@ Everything from the input transformer to the output transformer, including the d
 The recordings cover one unit, in Manual timing with Gain at 0 dB.
 
 ## Code
+
+[ARCHITECTURE.md](ARCHITECTURE.md) has the rules the code follows. In short:
 
 - `Source/dsp/`: the model, in plain C++20 without JUCE. Each stage is written once and runs on `double` (tests, fitting) or on two
   channels at a time (the plugin).

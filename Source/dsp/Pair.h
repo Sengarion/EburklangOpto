@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Two channels in one register (DECISIONS 2026-12-23, performance): the plugin runs left and right
+// Two channels in one register: the plugin runs left and right
 // through the model together, the tests and the fit run one channel in plain double. Both use the
 // same equations: the stages are templates on the sample type, written with the functions here
 // instead of ternaries and std::max. No JUCE in Source/dsp/.
@@ -24,7 +24,7 @@ namespace lustreopto::dsp
 
     In a std::array, write alignas(Pair) on the array, or on the class it holds: Microsoft's library
     declares its templates under #pragma pack(8), which otherwise leaves the array 8-byte aligned,
-    while the code reads 16 aligned bytes. That crashed on Windows (DECISIONS 2026-12-24). */
+    while the code reads 16 aligned bytes. That crashed on Windows. */
 using Pair = double __attribute__((vector_size(16)));
 using PairBits = std::int64_t __attribute__((vector_size(16)));
 

@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
 #pragma once
 
 // Shared helpers for the DSP primitive tests (Tests/dsp). No JUCE.
@@ -237,8 +236,8 @@ inline Complex expectedShelfResponse(double frequencyHz, double zeroHz, double p
 }
 
 //==============================================================================
-// The shelving models under test (CLAUDE.md §5.1 core table; DynSat's tape model left with
-// makeHighFrequencyEmphasis, DECISIONS 2026-11-24)
+// The shelving models under test (four transformer cores, from very low to
+// moderate corner frequencies)
 
 struct ShelfModel
 {
@@ -264,7 +263,7 @@ inline ShelfModel makeCoreModel(const std::string& name, double zeroHz, double g
             { return dsp::makeLowFrequencyEmphasis(zeroHz, gain, sampleRate); }};
 }
 
-/** The four transformer cores of the §5.1 table. */
+/** The four transformer cores. */
 inline std::vector<ShelfModel> shelfModels()
 {
     return {makeCoreModel("Neve1073", 120.0, 18.0), makeCoreModel("API2503", 80.0, 12.0),

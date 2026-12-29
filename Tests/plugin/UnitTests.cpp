@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Units through the AudioProcessor (DECISIONS 2026-12-23): every new instance draws its own two of the
+// Units through the AudioProcessor: every new instance draws its own two of the
 // 25, the pair is saved and recalled, mono runs on the first, and a redraw doesn't click.
 
 #include <catch2/catch_test_macros.hpp>
@@ -10,6 +10,7 @@
 #include "Parameters.h"
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "UnitPool.h"
 
 #include <algorithm>
 #include <cmath>
@@ -134,6 +135,29 @@ TEST_CASE("Twelve open instances hold 24 different units; a closed one's go back
         open.push_back(std::make_unique<Processor>());
     for (const auto& p : open)
         CHECK(p->getUnits().isValid());
+}
+
+TEST_CASE("The unit pool ignores pairs that can't exist, and never owes a unit", "[units]")
+{
+    auto& pool = UnitPool::get();
+    pool.hold({3, 3});
+    pool.hold({-1, 25});
+    pool.release({-1, 25});
+    pool.release({7, 8}); // held by nobody
+
+    // Thirteen draws still cover all 25 units, the first twelve without a repeat.
+    std::vector<UnitPair> drawn;
+    std::set<int> seen;
+    for (int i = 0; i < 13; ++i)
+    {
+        drawn.push_back(pool.draw());
+        seen.insert({drawn.back().first, drawn.back().second});
+        if (i == 11)
+            CHECK(seen.size() == 24);
+    }
+    CHECK(seen.size() == 25);
+    for (const auto pair : drawn)
+        pool.release(pair);
 }
 
 TEST_CASE("The draw is random: a lone instance gets many different pairs", "[units]")

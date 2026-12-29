@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// lustreopto-fit: fits the control path's dynamics to the CL 1B dataset (docs/RESEARCH_AND_PLAN.md
-// §7.4, Phase 3). No JUCE: it runs the plugin's own dsp::ControlPath, so the fitted model is the
+// lustreopto-fit: fits the control path's dynamics to the CL 1B dataset
+// (docs/ARCHITECTURE.md, "Fitting"). No JUCE: it runs the plugin's own dsp::ControlPath, so the fitted model is the
 // shipped model, sample for sample.
 //
 // For every recording (row) it runs the control path on the input x, predicts the output as
@@ -18,7 +18,7 @@
 //
 // The reference gain (interface plus the unit's insertion loss) is measured per ratio marking on
 // the threshold 0 dBu rows, from frames with the input between -50 and -30 dBFS, where those rows
-// don't compress (docs/DECISIONS.md 2026-11-21).
+// don't compress.
 //
 // Free parameters (all fitted in log space): the MANUAL attack and release times at knob index 0, 2
 // and 4, the opto on/off times, the slow-trap fraction and time, and the detector low-pass corner.
@@ -611,7 +611,7 @@ std::vector<Row> loadRows(const std::string& root, const std::string& split, Npy
     {
         Row row;
         row.index = static_cast<int>(r);
-        // Columns [threshold, ratio, attack, release] (docs/RESEARCH_AND_PLAN.md §7.1).
+        // Columns [threshold, ratio, attack, release].
         row.thresholdDbu = -40.0 * zAt(r, 0);
         row.ratio = 2.0 + 8.0 * zAt(r, 1);
         row.attackIndex = static_cast<int>(std::lround(zAt(r, 2) * 2.0));

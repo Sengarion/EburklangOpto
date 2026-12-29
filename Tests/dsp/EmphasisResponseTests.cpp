@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §5.1 (shelving pair: DC gain G, 0 dB at HF, +6 dB/oct in between; one shared
-// bilinear constant K, prewarped at sqrt(f_z f_p)). DynSat's tape model left with
-// makeHighFrequencyEmphasis (DECISIONS 2026-11-24).
+// The flux emphasis is a shelving pair: DC gain G, 0 dB at HF, +6 dB/oct in between, with one
+// shared bilinear constant K, prewarped at sqrt(f_z f_p).
 //
 // The digital response of `pre` is measured from its impulse response (a direct DFT; the response
 // is run until the tail is below 1e-15 and the tail is asserted < 1e-12).
@@ -31,7 +29,7 @@
 namespace dsp = lustreopto::dsp;
 namespace tst = lustreopto::dsptest;
 
-TEST_CASE("DSP 5.1/5.7 emphasis magnitudes match the analog prototype", "[dsp]")
+TEST_CASE("DSP emphasis magnitudes match the analog prototype", "[dsp]")
 {
     const double rates[] = {44100.0, 96000.0 * 8.0};
     const double probeHz[] = {1.0,   3.0,    10.0,   30.0,   50.0,    100.0,  200.0,

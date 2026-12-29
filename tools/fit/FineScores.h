@@ -3,7 +3,7 @@
 
 #pragma once
 
-// What the 10 ms envelope error can't see (docs/DECISIONS.md 2026-12-23), for lustreopto-fit:
+// What the 10 ms envelope error can't see, for lustreopto-fit:
 //
 // - Bass: the gain moves within one cycle of a low note and distorts it. The training material's
 //   loud sine sweep passes 30...130 Hz at 36...37.2 s. Harmonics 2-5 of the hardware's and the

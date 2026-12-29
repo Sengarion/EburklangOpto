@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Fit the static gain computer to the measured sine curves (docs/RESEARCH_AND_PLAN.md §4.3, §7.4; Phase 2).
+"""Fit the static gain computer to the measured sine curves.
 
 Reads static_curve.json (from static_curve.py). Every model keeps Lydkraft's threshold definition (the input level with 1 dB of
 GR) and a C1 quadratic knee of width W. They differ in where the knee sits and in the ratio law:
@@ -13,7 +13,7 @@ GR) and a C1 quadratic knee of width W. They differ in where the knee sits and i
   opto) sees. Mapped back to the input it is about (1 + s/(1-s)/2) times wider, so high ratios get a much softer knee.
 
 Free parameters: the dataset's dBu at 0 dBFS (sine RMS), W, and the ratio law's s2 and b where used. The formulas are written out
-here from the derivation in docs/DECISIONS.md (2026-11-21), not taken from the C++. Writes static_fit.json next to the input.
+here from the threshold definition and the C1 knee, not taken from the C++. Writes static_fit.json next to the input.
 
 Usage:  .venv/bin/python -I tools/dataset/fit_static.py data/converted/static_curve.json
 """

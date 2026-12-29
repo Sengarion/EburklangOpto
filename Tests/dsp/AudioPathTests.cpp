@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// CL 1B audio path (Source/dsp/AudioPath.h; docs/RESEARCH_AND_PLAN.md §1.1, §3, §4, §9.6).
+// CL 1B audio path (Source/dsp/AudioPath.h).
 // Expected values come from the Lydkraft spec sheet (-3 dB at 5 Hz; THD+N 0.15 % at 40 Hz
 // for 0 and +10 dBu; < 1 % at +21 dBu in and +26 dBu out) and from the plan's saturation
 // signatures (transformers odd and LF-weighted; ECC83 H2; push-pull odd). The top end comes from
 // the dataset's sine sweeps instead of the spec's -3 dB at 25 kHz: two coincident poles at
-// 31.8 kHz (tools/dataset/response.py; DECISIONS 2026-12-09).
+// 31.8 kHz (tools/dataset/response.py).
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -152,7 +152,7 @@ TEST_CASE("Audio path stays under 1 % THD at the spec's maximum levels", "[audio
 
 TEST_CASE("Transformer saturation is odd and LF-weighted", "[audiopath][saturation]")
 {
-    // Plan §9.6: H3 > H2, and THD at 40 Hz > THD at 1 kHz, for the same level.
+    // Odd and flux-driven: H3 > H2, and THD at 40 Hz > THD at 1 kHz, for the same level.
     const auto transformer = [](dsp::TransformerStage& t)
     {
         t.prepare(dsp::AudioPathConstants::inputTransformer, fs);
@@ -196,7 +196,7 @@ TEST_CASE("ECC83 stage adds mostly H2; the push-pull stage mostly H3", "[audiopa
 
 TEST_CASE("Gain sits before the tubes: their H2 follows the output level", "[audiopath][saturation]")
 {
-    // Service manual schematic (DECISIONS 2026-11-26): the Gain pot is a passive attenuator between
+    // Service manual schematic: the Gain pot is a passive attenuator between
     // the gain-reduction element and the first ECC83, ahead of a fixed-gain tube amplifier. So:
     // - the same output level gives the same tube colour, whether it comes from no GR and Gain 0
     //   or from 12 dB of GR made up by Gain +12 dB;

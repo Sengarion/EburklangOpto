@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Static gain computer (Source/dsp/GainComputer.h; docs/RESEARCH_AND_PLAN.md §4.3, §9.1-9.2).
+// Static gain computer (Source/dsp/GainComputer.h).
 // Expected values come from the hardware's threshold definition (1 dB of GR), the knee formula
 // written out by hand, and GR points measured from the dataset by tools/dataset/static_curve.py,
 // typed in here. None are produced by the code under test.
@@ -33,7 +33,7 @@ TEST_CASE("Threshold is the level with exactly 1 dB of GR, for every ratio and k
 
 TEST_CASE("Ratio law: the slope far above the knee follows the dataset fit", "[gaincomputer]")
 {
-    // s(m) = 0.577639 + 0.0399964 (m - 2) (fit, DECISIONS 2026-12-23): markings 2 / 6 / 10 ->
+    // s(m) = 0.577639 + 0.0399964 (m - 2) (fit): markings 2 / 6 / 10 ->
     // 0.57764 / 0.73762 / 0.89761, i.e. real ratios 2.37 / 3.81 / 9.77.
     struct Case
     {
@@ -172,10 +172,9 @@ TEST_CASE("Static curve matches the dataset's measured sine GR", "[gaincomputer]
         }
     }
 
-    // Phase 2 targeted 0.5 dB RMS here, and its steady-sine-only fit met it (0.48). The constants
+    // A fit to steady sines only reaches 0.48 dB RMS here. The constants
     // are now the joint fit over all programme, which is better on held-out material (0.818 vs
-    // 0.938 dB envelope error) and a little worse on these steady points (0.606 dB RMS):
-    // docs/DECISIONS.md 2026-11-21, "Open items", and 2026-12-23.
+    // 0.938 dB envelope error) and a little worse on these steady points (0.606 dB RMS).
     CHECK(std::sqrt(sumSquares / count) <= 0.65);
 }
 

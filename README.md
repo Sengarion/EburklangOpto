@@ -20,7 +20,7 @@ tube opto compressor.
 - **macOS:** 12 or later, Apple Silicon or Intel
 - **Windows:** 64-bit Windows 10 or later. On an ARM computer, Windows 11: the ARM64 version is for hosts that run as native ARM64
   apps; for all other hosts, use the x64 version there too
-- **Linux:** x86-64 with glibc 2.35 or later, as in Ubuntu 22.04
+- **Linux:** x86-64 with glibc 2.35 or later, as in Ubuntu 22.04. There is no ARM64 download yet; build it yourself (below)
 - A host that loads VST3 or CLAP plugins (developed for REAPER)
 
 LustreOpto is developed and used on an Apple Silicon Mac. The other versions are built and tested
@@ -40,7 +40,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-- **macOS:** builds for Apple Silicon and macOS 26. For other Macs, add `"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+- **macOS:** builds for your own Mac's processor and macOS 15 or later. For a build like the download, add `"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
   -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0`. The build also installs the plugins for your user, replacing any LustreOpto already there, in
   `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`.
 - **Windows:** configure in an x64 or, on an ARM computer, an ARM64 developer prompt, and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`.
@@ -58,8 +58,8 @@ elsewhere until you allow it in System Settings > Privacy & Security.
 
 ## How it works
 
-See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for the model, what is fitted to data and what isn't. Some code comments refer to
-development notes (`CLAUDE.md`, `docs/DECISIONS.md`, `docs/RESEARCH_AND_PLAN.md`) that aren't part of the public repository.
+See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for the model, what is fitted to data and what isn't. If you want
+to change the code, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the rules it follows, and why.
 
 ## Licence and credits
 

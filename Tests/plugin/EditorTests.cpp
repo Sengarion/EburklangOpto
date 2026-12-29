@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// The editor (Source/PluginEditor.h, Phase 7): every parameter has a control on the panel, the
+// The editor (Source/PluginEditor.h): every parameter has a control on the panel, the
 // controls drive their parameters, and the VU meter reads to the spec: 0 VU = +4 dBu, which is
-// -18 dBFS with 0 dBFS = +22 dBu (plan §2.1); in GR mode the needle rests on 0 VU and falls by
+// -18 dBFS with 0 dBFS = +22 dBu; in GR mode the needle rests on 0 VU and falls by
 // the gain reduction in dB on the VU scale.
 
 #include <catch2/catch_test_macros.hpp>

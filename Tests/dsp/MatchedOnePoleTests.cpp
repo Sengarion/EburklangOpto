@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// MatchedOnePole (Source/dsp/DSPCommon.h): the transformers' HF pole (DECISIONS 2026-12-09).
+// MatchedOnePole (Source/dsp/DSPCommon.h): the transformers' HF pole.
 //
 // Expected values come from the analog prototype H(s) = 1 / (1 + s / wp): |H(f)|^2 = 1 / (1 +
 // (f / fp)^2), unity at DC. The design places the pole at exp(-wp / fs) and solves the zero so the

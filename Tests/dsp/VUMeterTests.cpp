@@ -1,12 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §8 (VU ballistics, ANSI C16.5) and §9.8, checked against
+// VU ballistics (ANSI C16.5) and calibration, checked against
 // Source/dsp/VUMeterBallistics.h.
 //
 // Independence rule: every expected value below comes from 2nd-order system theory or from the
-// numbers printed in §8, never from the header's own helpers (vuStepResponse, vuDampingRatio,
+// numbers specified below, never from the header's own helpers (vuStepResponse, vuDampingRatio,
 // vuNaturalFrequency are not called). Two independent references are used:
 //   * the textbook closed form of the unit step response of w^2 / (s^2 + 2 z w s + w^2), and
 //   * a brute-force RK4 integration of the differential equation y'' = w^2 (1 - y) - 2 z w y'
@@ -20,11 +19,11 @@
 //      instant equals u * step(n / fs) over 2 s, at 44.1 and 192 kHz; a negative constant reads
 //      the same. Tolerance max(1e-12, 2^-52 fs / sigma) * u: 1e-12 at 44.1 kHz (as specified) and
 //      3.9e-12 at 192 kHz, the rounding floor of storing the needle position (see the TEST_CASE).
-//   3. (§9.8) 1 kHz tone burst from rest at -18 and -6 dBFS peak, 44.1/48/96 kHz: 99 % of the
+//   3. 1 kHz tone burst from rest at -18 and -6 dBFS peak, 44.1/48/96 kHz: 99 % of the
 //      settled reading at 300 +- 5 ms, overshoot 1.0 ... 1.5 %, fall to 1 % within 300 +- 5 ms of
 //      the stop, level never below 0 and exactly 0 at the undershoot peak (the needle rests on its
 //      pin). Raw numbers: build/measurements/vu_ballistics.csv.
-//   4. (§9.8) A sine at -18 dBFS RMS reads 0.0 +- 0.1 VU at 100 Hz, 1 kHz and 5 kHz.
+//   4. A sine at -18 dBFS RMS reads 0.0 +- 0.1 VU at 100 Hz, 1 kHz and 5 kHz.
 //      Raw numbers: build/measurements/vu_calibration.csv.
 //   5. Silence: a fresh meter reads exactly floorDbfs; after 2 s of a loud sine and 10 s of silence
 //      with flushDenormals() every 512 samples the level is exactly 0.0. Raw numbers (when the
@@ -50,14 +49,14 @@ namespace
 {
 constexpr std::array<double, 3> baseRates{44100.0, 48000.0, 96000.0};
 
-// The numbers printed in CLAUDE.md §8.
+// The specified numbers: 99 % at 300 ms with 1.25 % overshoot, worked out by hand.
 constexpr double specZeta = 0.81272;
 constexpr double specOmegaN = 13.5119;
 constexpr double specOvershoot = 0.0125;
 constexpr double specRiseFraction = 0.99;
 constexpr double specRiseSeconds = 0.300;
 
-/** Full-wave detector scale pi / (2 sqrt 2), written out from §8. */
+/** Full-wave detector scale pi / (2 sqrt 2). */
 constexpr double detectorScale = std::numbers::pi / (2.0 * std::numbers::sqrt2);
 
 //==============================================================================
@@ -180,13 +179,13 @@ std::size_t samplesFor(double seconds, double sampleRate)
 //==============================================================================
 // 1. Constants
 
-TEST_CASE("CLAUDE.md sec. 8 constants: zeta = 0.81272 +-5e-6 and omegaN = 13.5119 rad/s +-5e-5 at "
+TEST_CASE("VU meter constants: zeta = 0.81272 +-5e-6 and omegaN = 13.5119 rad/s +-5e-5 at "
           "44.1/48/96 kHz",
           "[dsp][vu]")
 {
     // Pass criterion: the meter's solved damping ratio and natural frequency match the digits
-    // printed in §8 at every base rate, and do not depend on the rate (1e-12). The VUConstants
-    // restate the §8 inputs exactly (overshoot 1.25 %, 99 % at 300 ms, reference -18 dBFS).
+    // specified above at every base rate, and do not depend on the rate (1e-12). The VUConstants
+    // restate the inputs exactly (overshoot 1.25 %, 99 % at 300 ms, reference -18 dBFS).
     CHECK(tst::exactlyEqual(dsp::VUConstants::overshoot, specOvershoot));
     CHECK(tst::exactlyEqual(dsp::VUConstants::riseFraction, specRiseFraction));
     CHECK(tst::exactlyEqual(dsp::VUConstants::riseSeconds, specRiseSeconds));
@@ -222,7 +221,7 @@ TEST_CASE("CLAUDE.md sec. 8 constants: zeta = 0.81272 +-5e-6 and omegaN = 13.511
     }
 }
 
-TEST_CASE("CLAUDE.md sec. 8 theory: the meter's zeta overshoots 1.25 % (+-1e-6) and its omegaN first "
+TEST_CASE("VU meter theory: the meter's zeta overshoots 1.25 % (+-1e-6) and its omegaN first "
           "reaches 0.99 at 0.300 s (+-1e-6 s)",
           "[dsp][vu]")
 {
@@ -261,7 +260,7 @@ TEST_CASE("CLAUDE.md sec. 8 theory: the meter's zeta overshoots 1.25 % (+-1e-6) 
         CHECK(std::abs(closedForm - integrated) <= 1.0e-9);
     }
 
-    // The same theory with the rounded digits printed in §8: 1.25 % to the rounding of zeta
+    // The same theory with the rounded digits specified above: 1.25 % to the rounding of zeta
     // (d overshoot / d zeta ~ -0.2, so 5e-6 in zeta moves it by 1e-6), and the 99 % point within
     // 10 us of 300 ms (measured: 2.5 us).
     const OdeStepResult spec =
@@ -274,7 +273,7 @@ TEST_CASE("CLAUDE.md sec. 8 theory: the meter's zeta overshoots 1.25 % (+-1e-6) 
 //==============================================================================
 // 2. Exact discretisation
 
-TEST_CASE("CLAUDE.md sec. 8 discretisation: constant input gives u * analog step(t) at every sample "
+TEST_CASE("VU meter discretisation: constant input gives u * analog step(t) at every sample "
           "instant over 2 s (1e-12 u at 44.1 kHz, rounding-model bound at 192 kHz, both signs)",
           "[dsp][vu]")
 {
@@ -465,7 +464,7 @@ BurstMeasurement measureBurst(double rate, double peakDbfs)
 }
 } // namespace
 
-TEST_CASE("CLAUDE.md sec. 9.8 ballistics: 1 kHz burst gives 99 % at 300 +-5 ms, overshoot 1.0-1.5 %, "
+TEST_CASE("VU meter ballistics: 1 kHz burst gives 99 % at 300 +-5 ms, overshoot 1.0-1.5 %, "
           "fall to 1 % within 300 +-5 ms, level never below 0",
           "[dsp][vu][spec9]")
 {
@@ -510,7 +509,7 @@ TEST_CASE("CLAUDE.md sec. 9.8 ballistics: 1 kHz burst gives 99 % at 300 +-5 ms, 
 //==============================================================================
 // 4. Calibration
 
-TEST_CASE("CLAUDE.md sec. 9.8 calibration: a sine at -18 dBFS RMS reads 0.0 +-0.1 VU at 100 Hz, 1 kHz "
+TEST_CASE("VU meter calibration: a sine at -18 dBFS RMS reads 0.0 +-0.1 VU at 100 Hz, 1 kHz "
           "and 5 kHz",
           "[dsp][vu][spec9]")
 {
@@ -558,7 +557,7 @@ TEST_CASE("CLAUDE.md sec. 9.8 calibration: a sine at -18 dBFS RMS reads 0.0 +-0.
 //==============================================================================
 // 5. Silence
 
-TEST_CASE("CLAUDE.md sec. 8 silence: a fresh meter reads exactly floorDbfs; 10 s of silence after a "
+TEST_CASE("VU meter silence: a fresh meter reads exactly floorDbfs; 10 s of silence after a "
           "loud sine leaves the level exactly 0.0",
           "[dsp][vu]")
 {

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Control path dynamics (Source/dsp/ControlPath.h; docs/RESEARCH_AND_PLAN.md §4.2-4.3, §9.1,
-// §9.3-9.5).
+// Control path dynamics (Source/dsp/ControlPath.h).
 // Expected values come from the manual (FIXED = 1 ms / 50 ms; the FIX./MAN. behaviour), the spec
 // (1 dB of GR at threshold), and one-pole theory (a step reaches 1 - 1/e after one time constant).
 
@@ -91,7 +90,7 @@ int firstCrossing(const std::vector<double>& gr, int from, double level, bool ri
 
 TEST_CASE("A steady sine at the threshold gets 1 dB of GR, for every ratio", "[controlpath]")
 {
-    // Plan §9.1: 1.0 +- 0.2 dB, static (fast attack, slow release, settled for 12 s, which is six
+    // Wanted: 1.0 +- 0.2 dB, static (fast attack, slow release, settled for 12 s, which is six
     // time constants of the opto's slow trap).
     for (double hz : {100.0, 1000.0})
         for (double ratio : {2.0, 4.0, 6.0, 8.0, 10.0})
@@ -133,7 +132,7 @@ TEST_CASE("Silence and quiet signals give exactly unity gain", "[controlpath]")
 
 TEST_CASE("Knob law: markings map to the fitted time constants", "[controlpath][timing]")
 {
-    // The fit (docs/DECISIONS.md 2026-12-23), typed in: at knob positions 0 / 0.5 / 1 the
+    // The fit, typed in: at knob positions 0 / 0.5 / 1 the
     // markings 0.5 / 12.247 / 300 ms (Attack) and 0.05 / 0.7071 / 10 s (Release) map to these time
     // constants; between them the law is log-linear in knob position.
     const dsp::ModelParams model;
@@ -169,7 +168,7 @@ TEST_CASE("Knob law: markings map to the fitted time constants", "[controlpath][
 TEST_CASE("FIXED is MANUAL at the manual's FIXED markings (1 ms / 50 ms)", "[controlpath][timing]")
 {
     // The manual gives FIXED as attack 1 ms and release 50 ms. They are read as markings, like
-    // the knobs' (plan §9.3 as changed in Phase 3), so FIXED behaves exactly like MANUAL with the
+    // the knobs', so FIXED behaves exactly like MANUAL with the
     // knobs there: time constants 0.0585 ms and 4.029 ms (0.018 ms * (4.12801 / 0.018)^0.2167,
     // where 0.2167 = 2 ln 2 / ln 600; 50 ms is the release knob's end). The cell's 1.7 ms rise and
     // 7 ms fall dominate both.
@@ -286,7 +285,7 @@ TEST_CASE("Timing network: one-pole attack; the release ramps, then tails off",
 TEST_CASE("Detector: the negative half reads 0.55 dB low; a steady tone doesn't",
           "[controlpath][detector]")
 {
-    // 20 log10(0.938687) = -0.5496 dB (fit, DECISIONS 2026-12-23).
+    // 20 log10(0.938687) = -0.5496 dB (fit).
     const auto settled = [](double value)
     {
         dsp::Detector d;
@@ -311,8 +310,8 @@ TEST_CASE("Bass under compression distorts as much as the hardware's recordings"
           "[controlpath][dataset]")
 {
     // Expected values: harmonics of the hardware's output on the dataset's sine sweep as it passes
-    // 40 Hz (thresholds -20 and -30 dBu, all three ratios, n = 6 per setting, medians), DECISIONS
-    // 2026-12-23. The gain follows each half-cycle at the fastest Release and stands still at the
+    // 40 Hz (thresholds -20 and -30 dBu, all three ratios, n = 6 per setting, medians).
+    // The gain follows each half-cycle at the fastest Release and stands still at the
     // slowest. The input there is about -14 dBFS, 0 dBFS = +13.06 dBu.
     struct Case
     {
@@ -371,7 +370,7 @@ TEST_CASE("Bass under compression distorts as much as the hardware's recordings"
 TEST_CASE("FIX./MAN.: a burst shorter than Attack releases fast, then slow",
           "[controlpath][timing]")
 {
-    // Plan §9.4, from the manual: the fast branch catches the burst and lets go quickly; the
+    // From the manual: the fast branch catches the burst and lets go quickly; the
     // manual branch (Attack marked 300 ms: 57 ms) only charged a little and releases at the
     // Release knob (marked 10 s: at most 5.6 dB/s).
     const auto run = [](dsp::TimingMode mode, double burstSeconds)
@@ -414,7 +413,7 @@ TEST_CASE("FIX./MAN.: a burst longer than Attack releases slowly only", "[contro
 
 TEST_CASE("FIX./MAN. with Attack <= 1 ms is identical to MANUAL", "[controlpath][timing]")
 {
-    // Plan §9.4: with the manual attack at least as fast as the fixed one, and every release at
+    // With the manual attack at least as fast as the fixed one, and every release at
     // least 50 ms, the manual branch never falls below the fast one, so max() always picks it.
     for (double attackMs : {0.5, 1.0})
         for (double releaseSeconds : {0.05, 0.4, 10.0})
@@ -538,7 +537,7 @@ TEST_CASE("Switching the timing mode crossfades instead of stepping", "[controlp
 TEST_CASE("Opto memory: none in the fitted cell; the mechanism works when enabled",
           "[controlpath][opto]")
 {
-    // Plan §9.5 expected a CdS "memory". The dataset fit puts the slow trap at zero (it adds
+    // CdS cells can have a "memory". The dataset fit puts the slow trap at zero (it adds
     // nothing to the fit; a 15 % trap costs 0.05 dB), so the fitted cell recovers the same after
     // 10 s of GR as after 0.5 s. The trap itself still works when switched on.
     const auto timeToRecover = [](double holdSeconds, double slowFraction)

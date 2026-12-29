@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// The Network topology (Source/dsp/ControlPath.h: AttenuatorNetwork, CellLaw, Topology::Network;
-// DECISIONS 2026-11-26). Expected values: the service manual's schematic, solved here by nodal
+// The Network topology (Source/dsp/ControlPath.h: AttenuatorNetwork, CellLaw,
+// Topology::Network). Expected values: the service manual's schematic, solved here by nodal
 // analysis (not the closed forms under test), its calibration (250 mV on the sidechain bus gives
 // 10 dB of GR at Ratio 2:1) and its control definitions (1 dB of GR at the threshold; the Ratio
 // control sets how hard it compresses).

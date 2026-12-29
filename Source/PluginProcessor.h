@@ -23,7 +23,7 @@
 
 /** LustreOpto's JUCE AudioProcessor.
 
-    Phase 4 (docs/RESEARCH_AND_PLAN.md §2, §5, §8): the CL 1B model, oversampled.
+    The CL 1B model, oversampled.
 
         x -> Input Drive -> [oversampled: input transformer -> opto attenuator (gain from the
         control path, which runs here too) -> Gain -> ECC83 -> push-pull -> output transformer]
@@ -44,7 +44,7 @@
     (or an offline render) and is committed when it doesn't: on the audio thread at the start of
     a block while the transport is stopped, or on the message thread once the host has stopped
     calling process. The envelope carries over; the new latency is reported from the message
-    thread (DECISIONS 2026-12-12, follow-up).
+    thread.
 
     Units: each instance draws two of dsp::UnitVariations' 25 units when it is created, one per
     channel, and saves their numbers with its state. Tolerance scales how far they differ from the
@@ -100,7 +100,7 @@ public:
     /** Restores state written by getStateInformation(). Data with a different root tag is ignored.
         Parameters missing from the data return to their defaults; without valid unit numbers the
         instance keeps its own. After a successful load the host
-        is told the parameter values changed (CLAP needs this; see DynSat docs/DECISIONS.md). */
+        is told the parameter values changed (CLAP needs this). */
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     /** CLAP needs the result of the same restore operation JUCE calls through its void API. */
@@ -125,7 +125,7 @@ public:
         base rate, stored once per block. */
     const lustreopto::dsp::VUMeterReadings& getMeterReadings() const noexcept { return meters; }
 
-    /** Longest stretch processed in one go (CLAUDE.md §3.6). */
+    /** Longest stretch processed in one go. */
     static constexpr int maxChunkSize = 512;
 
     /** Gain, Mix, Output Trim, Input Drive and Heat ramp over this time when moved. */
@@ -137,7 +137,7 @@ public:
     /** Pipelines Off, 2x, 4x, 8x: indices 0...3 = the `oversampling` choices. */
     static constexpr int numPipelines = 4;
 
-    /** Processing-rate cap, base rate x factor (plan §5, DynSat). */
+    /** Processing-rate cap, base rate x factor. */
     static constexpr double maxProcessingRate = 384000.0;
 
     /** The pipeline (0...3) that oversampling choice 0...3 runs on at this base rate: the largest
@@ -154,10 +154,9 @@ public:
     bool isOversamplingPending() const noexcept;
 
     /** Message thread, 20 Hz from the timer (public for tests): reports the active pipeline's
-        latency and, once the host has made no process call for idleTicksToCommit ticks, commits a
-        pending oversampling choice itself. */
+        latency and, once the host has stopped calling process, commits a pending oversampling
+        choice itself. See idleTicksToCommit(). */
     void updateFromMessageThread();
-    static constexpr int idleTicksToCommit = 2;
 
     /** The analysis drawer's view, set by the editor; kept while the plugin is loaded, not saved.
         Only Harmonics costs anything on the audio thread. */
@@ -196,6 +195,12 @@ private:
     };
 
     void timerCallback() override;
+
+    /** Ticks without a process call after which the host counts as idle. If the last block was
+        playing, the silence may only be a long block or a host working ahead in bursts: wait a
+        second and two blocks. */
+    int idleTicksToCommit() const noexcept;
+    static constexpr int ticksPerSecond = 20;
 
     void updateParameters() noexcept;
     /** Switches to the pipeline the oversampling choice asks for, if it differs. Needs engineLock
@@ -243,6 +248,9 @@ private:
         thread while it commits an oversampling change for an idle host. */
     juce::SpinLock engineLock;
     std::atomic<juce::uint32> processCalls{0};
+    std::atomic<bool> lastBlockPlaying{false}; ///< transport playing or offline, at the last block
+    std::atomic<double> longestBlockSeconds{0.0}; ///< prepared or seen since
+    std::atomic<bool> resetPending{false}; ///< reset() found the engine busy: the next block does it
     juce::uint32 lastProcessCalls = 0; ///< message thread
     int idleTicks = 0;                 ///< message thread
 

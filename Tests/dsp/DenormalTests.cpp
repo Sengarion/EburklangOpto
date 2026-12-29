@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §3.4 (explicit flushDenormal() on every recursive state, once per block) and §9.10
-// (after silence following full-scale noise, all recursive states are exactly 0).
+// Denormals: an explicit flushDenormal() on every recursive state, once per block, so that after
+// silence following full-scale noise all recursive states are exactly 0.
 //
 // Pass criteria:
 //   * flushDenormal sets |v| < 1e-20 to exactly 0 (float and double, both signs, including real
@@ -14,8 +13,6 @@
 //       - emphasis pre and de, High-Nickel (50 Hz, +12 dB) at 96000 x 8 (pole 12.6 Hz:
 //         1 - p ~ 1e-4), and the M6 pre (200 Hz, +18 dB)
 //       - DcBlocker at 1 Hz (LustreOpto's push-pull stage; the transformers use 2 Hz)
-//     (The first-order high-pass/all-pass and peaking biquad scenarios left with that code,
-//     DECISIONS 2026-11-24.)
 //   * after the flush no state is ever a denormal, and all output samples after the states
 //     reached zero are exactly 0.0
 //   * control: the same High-Nickel scenario WITHOUT flushing does pass through the subnormal
@@ -176,7 +173,7 @@ void checkFlushResult(const FlushResult& r)
 }
 } // namespace
 
-TEST_CASE("DSP 3.4/9.10 flushDenormal zeroes |v| < 1e-20 and keeps |v| >= 1e-19 (float and double)",
+TEST_CASE("DSP flushDenormal zeroes |v| < 1e-20 and keeps |v| >= 1e-19 (float and double)",
           "[dsp][spec9]")
 {
     SECTION("float")
@@ -189,7 +186,7 @@ TEST_CASE("DSP 3.4/9.10 flushDenormal zeroes |v| < 1e-20 and keeps |v| >= 1e-19 
     }
 }
 
-TEST_CASE("DSP 3.4/9.10 recursive states are exactly 0 after 10 s of silence following noise",
+TEST_CASE("DSP recursive states are exactly 0 after 10 s of silence following noise",
           "[dsp][spec9]")
 {
     auto csv = tst::openMeasurementCsv(
@@ -252,7 +249,7 @@ TEST_CASE("DSP 3.4/9.10 recursive states are exactly 0 after 10 s of silence fol
 }
 
 TEST_CASE(
-    "DSP 3.4/9.10 control: without flushDenormals the state does pass through the subnormal range",
+    "DSP control: without flushDenormals the state does pass through the subnormal range",
     "[dsp][spec9]")
 {
     // High-Nickel pre-emphasis at 96000 x 8 has a pole 1e-4 from z = 1. Unflushed, the state

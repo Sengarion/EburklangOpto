@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Phase 2 through the AudioProcessor (docs/RESEARCH_AND_PLAN.md §2, §4.3, §6): the parameters
+// Compression through the AudioProcessor: the parameters
 // reach the control path with the right units and calibration, and the linear audio path applies
 // Input Drive, Gain, Mix and Output Trim. Expected values come from the spec (1 dB of GR at
 // threshold; 0 dBFS = +22 dBu) and from the gains' dB values.
@@ -99,7 +99,7 @@ long lastBlockStart(double seconds)
 
 TEST_CASE("Threshold in dBu: a sine at the threshold level gets 1 dB of GR", "[compression]")
 {
-    // 0 dBFS = +22 dBu, so threshold -10 dBu is a sine at -32 dBFS RMS. Plan §9.1: 1.0 +- 0.2 dB.
+    // 0 dBFS = +22 dBu, so threshold -10 dBu is a sine at -32 dBFS RMS. Wanted: 1.0 +- 0.2 dB.
     for (float ratio : {2.0f, 6.0f, 10.0f})
     {
         INFO("ratio " << ratio);
@@ -121,7 +121,7 @@ TEST_CASE("Threshold in dBu: a sine at the threshold level gets 1 dB of GR", "[c
 
 TEST_CASE("Input Drive and Gain don't move the compression", "[compression]")
 {
-    // Drive is colour only (DECISIONS 2026-11-24): the detector hears the transformer with
+    // Drive is colour only: the detector hears the transformer with
     // Drive's gain divided back out. At 1 kHz the transformer is linear at these levels
     // (0.001 % THD at +21 dBu), so the GR must not change with Drive at all.
     const auto grWith = [](float driveDb, float gainDb)

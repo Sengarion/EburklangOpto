@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // FIX./2A's two-stage opto release (Source/dsp/ControlPath.h, TwoStageOpto). Expected values are
-// the published figures of the classic T4-cell leveling amplifier (LA-2A; DECISIONS 2026-11-24):
+// the published figures of the classic T4-cell leveling amplifier (LA-2A):
 // attack about 10 ms average; release about 60 ms for 50 %; complete release program-dependent,
 // 0.5...5 s (reissue spec) or 1...15 s (original manual). "Complete" is taken as within 0.5 dB
 // of no GR. Driven with a GR target in dB, as the timing network is.

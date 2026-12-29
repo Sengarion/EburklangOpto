@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Renders the dataset's input through the plugin, one row per setting, for the colour comparison
-// (tools/dataset/colour.py; DECISIONS 2026-11-24). Hidden ([.]): run by name with
+// (tools/dataset/colour.py). Hidden ([.]): run by name with
 //   LUSTREOPTO_DATA=<data/converted> LUSTREOPTO_COLOUR_OUT=<file.npy> [LUSTREOPTO_COLOUR_SECONDS=20]
 //   LustreOptoTests "[colour]"
 // Options (also for tools/dataset/response.py): LUSTREOPTO_COLOUR_SPLIT=test|train,
@@ -10,7 +10,7 @@
 // default), LUSTREOPTO_COLOUR_THRESHOLD=<dBu for every row, instead of the row's own>.
 //
 // Each row of the test split: threshold, ratio and the attack/release knob markings from its z
-// (columns [threshold, ratio, attack, release], plan §7.1), MANUAL timing, 4x, everything else at
+// (columns [threshold, ratio, attack, release]), MANUAL timing, 4x, everything else at
 // its default. Levels: the dataset's 0 dBFS is dsp::StaticFit::datasetDbuAtZeroDbfs, the
 // plugin's is +22 dBu, so the input is scaled into the plugin's calibration and the output back.
 // The output is shifted by the plugin's latency, so it lines up with x as the hardware's y does

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Phase 6: aliasing through the whole plugin (docs/RESEARCH_AND_PLAN.md §5), at 48 kHz for each
+// Aliasing through the whole plugin, at 48 kHz for each
 // oversampling choice. Prints the report (run LustreOptoTests "[aliasing]") and checks the
 // targets.
 //
@@ -11,7 +11,7 @@
 // (harmonics, or for two tones their intermodulation), so it counts aliasing plus the noise
 // floor: an upper bound on the aliasing.
 //
-// Targets (plan §5): static tests < -90 dBFS at 4x; under compression and on transients, 2x
+// Targets: static tests < -90 dBFS at 4x; under compression and on transients, 2x
 // better than Off.
 
 #include <catch2/catch_test_macros.hpp>

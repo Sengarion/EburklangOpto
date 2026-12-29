@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 # LustreOpto: optical compressor modelled on the Tube-Tech CL 1B (VST3, CLAP).
-# See docs/HOW_IT_WORKS.md, and CLAUDE.md and docs/RESEARCH_AND_PLAN.md. The build follows DynSat's (../DynSat/CMakeLists.txt).
+# See docs/HOW_IT_WORKS.md for the model and docs/ARCHITECTURE.md for the rules the code follows.
 cmake_minimum_required(VERSION 3.22)
 
-# Must come before project() (DynSat docs/DECISIONS.md: the wrapper's 10.11 default warns with Xcode 27).
-set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "Minimum macOS version")
-set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Apple Silicon only")
+# Must come before project(): otherwise the CLAP wrapper sets macOS 10.11, which Xcode 27 warns about.
+# Without CMAKE_OSX_ARCHITECTURES the build is for this Mac's own processor. The downloads are universal and go
+# back to macOS 12 (tools/release/package.sh).
+set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
 
 project(LustreOpto VERSION 0.2.1 LANGUAGES C CXX)
 
@@ -41,10 +42,10 @@ option(LUSTREOPTO_BUILD_TOOLS "Build the dataset fitting tool (tools/fit)" ${LUS
 
 include(FetchContent)
 
-# Pinned inputs, the same as DynSat (CLAUDE.md §0). JUCE 9.0.4 = 3fb5cbc0340758596dac39f7c8de47d562b4896e.
+# Pinned inputs. JUCE 9.0.5 = d60b7a78030661574a615b586d9325ba7a7fa7dd.
 FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG 9.0.4
+    GIT_TAG 9.0.5
     GIT_SHALLOW TRUE
     GIT_PROGRESS TRUE)
 
@@ -57,7 +58,7 @@ FetchContent_Declare(clap-juce-extensions
 FetchContent_MakeAvailable(JUCE clap-juce-extensions)
 include(cmake/LustreClapState.cmake)
 
-# Framework-agnostic DSP (CLAUDE.md §0): no JUCE include paths, so anything in Source/dsp/ that
+# Framework-agnostic DSP: no JUCE include paths, so anything in Source/dsp/ that
 # includes JUCE fails to compile in LustreOptoDSPTests. JUCE's recommended flag targets only add
 # compiler options (optimisation, warnings).
 add_library(LustreOptoDSP STATIC Source/dsp/TubeStage.cpp)
@@ -96,7 +97,7 @@ juce_add_plugin(LustreOpto
     COPY_PLUGIN_AFTER_BUILD ${LUSTREOPTO_INSTALL})
 
 # CLAP via the wrapper. DO_COPY FALSE: the wrapper's copy step runs before anything signs the
-# bundle, so the installed .clap would fail `codesign --verify` (DynSat docs/DECISIONS.md).
+# bundle, so the installed .clap would fail `codesign --verify`.
 clap_juce_extensions_plugin(TARGET LustreOpto
     CLAP_ID "com.holtackers.lustreopto"
     CLAP_FEATURES audio-effect compressor stereo mono
@@ -169,7 +170,7 @@ if (APPLE)
     target_link_libraries(LustreOpto PUBLIC juce::juce_recommended_lto_flags)
 endif()
 
-# Dataset fitting tool (docs/RESEARCH_AND_PLAN.md §7.4): runs the plugin's own control path, so
+# Dataset fitting tool: runs the plugin's own control path, so
 # no JUCE, like the DSP tests. Not installed.
 if (LUSTREOPTO_BUILD_TOOLS)
     find_package(Threads REQUIRED)

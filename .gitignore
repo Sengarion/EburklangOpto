@@ -1,4 +1,4 @@
-# Dataset files: large, and the raw pickles are untrusted (docs/RESEARCH_AND_PLAN.md §7.3)
+# Dataset files: large, and the raw pickles are untrusted (docs/DATASET_SOURCE.md)
 /data/
 .DS_Store
 __pycache__/

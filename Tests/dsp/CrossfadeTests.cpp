@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §6: model and core switches crossfade over 20 ms, oversampling pipelines over 10 ms,
-// both linear. Header contract (DSPCommon.h): after start(), nextGain() returns the incoming gain
+// LinearCrossfade, at the two lengths it was made for: 20 ms and 10 ms. Header contract
+// (DSPCommon.h): after start(), nextGain() returns the incoming gain
 // 1/N, 2/N, ..., 1 over N samples; the outgoing gain is 1 - nextGain(); when idle it returns 1.
 //
 // Pass criteria:
@@ -29,7 +28,7 @@
 namespace dsp = lustreopto::dsp;
 namespace tst = lustreopto::dsptest;
 
-TEST_CASE("DSP 6 LinearCrossfade lengths: 20 ms and 10 ms at the processing rate", "[dsp]")
+TEST_CASE("DSP LinearCrossfade lengths: 20 ms and 10 ms at the processing rate", "[dsp]")
 {
     dsp::LinearCrossfade fade;
 
@@ -52,7 +51,7 @@ TEST_CASE("DSP 6 LinearCrossfade lengths: 20 ms and 10 ms at the processing rate
     CHECK(fade.getLength() == 1);
 }
 
-TEST_CASE("DSP 6 LinearCrossfade ramps 1/N ... 1 exactly, then idles at 1", "[dsp]")
+TEST_CASE("DSP LinearCrossfade ramps 1/N ... 1 exactly, then idles at 1", "[dsp]")
 {
     for (const int length : {960, 7680, 1, 2, 882})
     {
@@ -118,7 +117,7 @@ TEST_CASE("DSP 6 LinearCrossfade ramps 1/N ... 1 exactly, then idles at 1", "[ds
     }
 }
 
-TEST_CASE("DSP 6 LinearCrossfade restarts from 1/N and setLength goes idle", "[dsp]")
+TEST_CASE("DSP LinearCrossfade restarts from 1/N and setLength goes idle", "[dsp]")
 {
     dsp::LinearCrossfade fade;
     fade.setLengthSeconds(0.020, 48000.0); // N = 960

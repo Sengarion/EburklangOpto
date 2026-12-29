@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Convert the Simionato/Fasciani CL 1B pickles to plain .npy files (docs/RESEARCH_AND_PLAN.md §7.3).
+"""Convert the Simionato/Fasciani CL 1B pickles to plain .npy files.
 
 The pickles are untrusted. They are loaded with a restricted Unpickler that resolves exactly the three globals
 inspect_pickle.py found in them; anything else raises. Run inspect_pickle.py first.
@@ -72,7 +72,7 @@ def convert(src, dst):
         "rows": int(x.shape[0]),
         "samples_per_row": int(x.shape[1]),
         "seconds_per_row": x.shape[1] / SAMPLE_RATE,
-        "z_columns": "normalised settings; column meaning not yet confirmed (see docs §7.1)",
+        "z_columns": "normalised settings; columns: threshold, ratio, attack, release",
         "z": z.tolist(),
         "finite": bool(np.isfinite(x).all() and np.isfinite(y).all()),
     }

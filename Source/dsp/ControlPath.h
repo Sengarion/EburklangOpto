@@ -3,7 +3,7 @@
 
 #pragma once
 
-// The CL 1B control path (docs/RESEARCH_AND_PLAN.md §4.2, §4.3): detector, static gain computer,
+// The CL 1B control path: detector, static gain computer,
 // FIXED / MANUAL / FIX./MAN. timing network and the opto cell. It turns detector input samples into
 // the opto attenuator's gain, sample by sample. No JUCE in Source/dsp/.
 //
@@ -12,7 +12,7 @@
 //     -> TimingNetwork (fast branch = the FIXED times, manual branch = the knobs, per mode)
 //     -> OptoCell (LDR conductance; a slow "memory" trap, off in the fit) -> gain 1 / (1 + R_s G)
 //
-// Phase 2 and 3 decisions (docs/DECISIONS.md 2026-11-21): feed-forward detection (both the static
+// Settled by the fits: feed-forward detection (both the static
 // curve and the dynamics fit better than feedback); timing in the GR (dB) domain; the knob times,
 // the opto cell and the detector band are fitted to the dataset (tools/fit, lustreopto-fit).
 
@@ -46,14 +46,14 @@ constexpr bool usesTimingKnobs(TimingMode mode) noexcept
 
 struct DetectorConstants
 {
-    /** Low-pass on the rectified signal: band-limits |x| before the timing network. Plan §5
-        proposed 4 kHz; the dataset fit prefers a flat detector (4 kHz costs 0.13 dB of envelope
+    /** Low-pass on the rectified signal: band-limits |x| before the timing network. The
+        dataset fit prefers a flat detector (4 kHz costs 0.13 dB of envelope
         error), so it only removes what lies above the audio band. Clamped to 0.45 fs. */
     static constexpr double lowpassHz = 20000.0;
 
     /** The rectifier's negative half against its positive half: 0.55 dB weaker, which puts the even
-        harmonics into the gain's ripple that the recordings show on bass (joint fit, DECISIONS
-        2026-12-23). A steady tone's level is unaffected: the peak hold follows the stronger half. */
+        harmonics into the gain's ripple that the recordings show on bass (joint
+        fit). A steady tone's level is unaffected: the peak hold follows the stronger half. */
     static constexpr double negativeGain = 0.938687;
 
     /** Peak to sine RMS, 20 log10(sqrt 2). The timing network holds the peaks, so subtracting
@@ -66,7 +66,7 @@ struct DetectorConstants
 
 /** Opto cell constants. On and off times come from the 2026-12-23 fit, which scores the gain within
     a bass cycle and the first milliseconds after an onset; the 10 ms envelope error alone can't
-    separate them from the knob times (Phase 3 had fixed them at 0.2 and 10 ms). The slow "memory" trap fits
+    separate them from the knob times. The slow "memory" trap fits
     to zero (no measurable memory in this cell), so slowFraction is 0; the mechanism stays for
     experiments. The GR ceiling sits above anything the dataset reaches (28 dB). */
 struct OptoConstants
@@ -79,7 +79,7 @@ struct OptoConstants
     static constexpr double ceilingKneeDb = 6.0;
 };
 
-/** Where the detector listens (§1.3 item 1): before the opto attenuator (the gain cell's input) or
+/** Where the detector listens: before the opto attenuator (the gain cell's input) or
     after it (its output, one sample late). Both use the same static curve: in feedback the gain
     computer inverts it (GainComputer::gainReductionFromOutputDb), so a steady signal gets the same
     GR either way and only the dynamics differ. */
@@ -87,7 +87,7 @@ enum class Topology
 {
     FeedForward = 0,
     Feedback,
-    /** The hardware's attenuator network (service manual; DECISIONS 2026-11-26): the detector taps
+    /** The hardware's attenuator network (service manual): the detector taps
         the attenuator between its series resistor and the Ratio rheostat, so it hears part of its
         own GR; the timing runs on the control voltage; the cell's conductance follows a power law
         of it. No static curve: GainComputer isn't used. See NetworkConstants. */
@@ -114,7 +114,7 @@ struct NetworkConstants
     static constexpr double maxGainReductionDb = 40.0;
 };
 
-/** Knob marking -> time constant, fitted to the dataset (tools/fit; DECISIONS 2026-12-23). The dataset's knob
+/** Knob marking -> time constant, fitted to the dataset (tools/fit). The dataset's knob
     indices 0 / 2 / 4 sit at knob positions 0 / 0.5 / 1, whose markings on the log law are
     0.5 / 12.2 / 300 ms (Attack) and 0.05 / 0.71 / 10 s (Release). The fitted time constants are
     well below the markings (release about a tenth), so the markings read like settling times
@@ -145,7 +145,7 @@ inline double timeConstantForMarking(const std::array<double, 3>& atPositions, d
     return std::exp(a + t * (b - a));
 }
 
-/** The parts of the model the Phase 3 fit adjusts. Defaults are the frozen values. */
+/** The parts of the model lustreopto-fit adjusts. Defaults are the frozen values. */
 struct ModelParams
 {
     std::array<double, 3> attackSeconds = TimingFit::attackSeconds;
@@ -188,7 +188,7 @@ struct ModelParams
     double releaseOffsetVolts = 0.0;
 };
 
-/** The Network topology's fit (lustreopto-fit --topology net, DECISIONS 2026-11-26). Not the
+/** The Network topology's fit (lustreopto-fit --topology net). Not the
     shipped model: on the held-out recordings it scores 0.9265 dB against the feed-forward fit's
     0.8183 dB, so the plugin keeps the feed-forward topology. Kept so the circuit model can be
     evaluated and refitted. datasetDbuAtZeroDbfs is this fit's reading of the dataset's level. */
@@ -329,7 +329,7 @@ private:
 using Detector = BasicDetector<double>;
 
 //==============================================================================
-/** The two-stage opto release of FIX./2A (DECISIONS 2026-11-24). Not part of the CL 1B: it
+/** The two-stage opto release of FIX./2A. Not part of the CL 1B: it
     follows the published figures of the classic T4-cell leveling amplifier (LA-2A): attack about
     10 ms; release about 60 ms for the first 50 %, then a program-dependent tail, complete in
     0.5...5 s (reissue spec) or 1...15 s (original manual), longer the longer and harder the cell
@@ -472,11 +472,11 @@ private:
 using TwoStageOpto = BasicTwoStageOpto<double>;
 
 //==============================================================================
-/** FIXED / MANUAL / FIX./MAN. timing (§4.3): two branches in parallel on the target GR (dB). Each
+/** FIXED / MANUAL / FIX./MAN. timing: two branches in parallel on the target GR (dB). Each
     is a peak hold, like the hardware's diode and timing capacitor: a one-pole attack while the
     target is higher, and a discharge that doesn't look at the target until it meets it. In dB the
     discharge is close to a straight ramp while GR is well above releaseKneeDb, and an exponential
-    tail below it (fitted; DECISIONS 2026-12-23).
+    tail below it (fitted).
     - fast branch: the FIXED times;
     - manual branch: the Attack and Release knobs.
     FIXED outputs the fast branch, MANUAL the manual branch, FIX./MAN. the larger of the two.
@@ -662,13 +662,13 @@ private:
 using TimingNetwork = BasicTimingNetwork<double>;
 
 //==============================================================================
-/** Opto cell (§4.2): LED light -> LDR conductance -> shunt attenuator. Conductance is in units of
+/** Opto cell: LED light -> LDR conductance -> shunt attenuator. Conductance is in units of
     the series resistor (u = R_s G), so the attenuator gain is 1 / (1 + u).
 
     The LED is instantaneous, so the light is set from the timed target GR through the inverse of
     the static law: the steady-state conductance u_t = 10^(GR/20) - 1 gives exactly the target GR.
-    (The LDR exponent gamma in G = k L^gamma cancels in that round trip, so it isn't a parameter;
-    docs/DECISIONS.md 2026-11-21.) Two states share u_t:
+    (The LDR exponent gamma in G = k L^gamma cancels in that round trip, so it isn't a
+    parameter.) Two states share u_t:
     - fast: follows u_t / (1 + beta) with onSeconds rising and offSeconds falling;
     - slow: follows beta * fast with slowSeconds (the trap that holds GR after long compression).
     In steady state fast + slow = u_t. */
@@ -788,7 +788,8 @@ using OptoCell = BasicOptoCell<double>;
               detector
 
     With y = 1 / (g + 1/Rg), the impedance at node B, both node gains are linear-fractional in y,
-    so they and their inverses are closed-form (derived in DECISIONS 2026-11-26):
+    so they and their inverses are closed-form (Kirchhoff's current law at A and B; NetworkTests
+    solves the same nodes numerically):
         A(y) = Rt (Rr + y) / (R2 (Rt + Rr + y) + Rt (Rr + y))     node A / x (what the detector hears)
         B(y) = Rt y / (D0 + (R2 + Rt) y),  D0 = R2 Rt + R2 Rr + Rt Rr   node B / x (the audio)
     The attenuator gain is B(y) / B(Rg): exactly 1 with the cell dark (g = 0). */

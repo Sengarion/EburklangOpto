@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Catch2 suite, as two executables (same split as DynSat).
+# Catch2 suite, as two executables.
 include(Catch)
 
-# DSP tests (Tests/dsp/*.cpp): no JUCE at all (CLAUDE.md §0), so they build and run fast and
+# DSP tests (Tests/dsp/*.cpp): no JUCE at all, so they build and run fast and
 # catch any JUCE include in Source/dsp/. JUCE's recommended flag targets only add compiler
 # options (optimisation, warnings), not JUCE headers.
 file(GLOB LUSTREOPTO_DSP_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/dsp/*.cpp")

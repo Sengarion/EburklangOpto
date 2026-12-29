@@ -4,7 +4,7 @@
 
 # Builds the plugins from a committed copy of the source, tests them, and packs them with their
 # licences. Runs on macOS (one download for Apple Silicon and Intel, macOS 12 and later), on Linux
-# and on Windows (Git Bash, inside a Visual Studio x64 or arm64 environment); see .github/workflows/build.yml.
+# (x86-64 or ARM64) and on Windows (Git Bash, inside a Visual Studio x64 or arm64 environment); see .github/workflows/build.yml.
 #
 #   tools/release/package.sh <git repository> <output folder> [<folder with fetched dependencies>]
 #
@@ -28,6 +28,7 @@ case $(uname -s) in
         options+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0) ;;
     Linux)
         platform=Linux-x86_64
+        if [ "$(uname -m)" = aarch64 ]; then platform=Linux-arm64; fi
         options+=(-DCMAKE_C_COMPILER="${CC:-clang}" -DCMAKE_CXX_COMPILER="${CXX:-clang++}")
         if [ -z "${DISPLAY:-}" ]; then display=(xvfb-run -a); fi ;;
     MINGW*|MSYS*|CLANGARM64*)
@@ -53,7 +54,7 @@ commit=$(git -C "$work/source" rev-parse --short HEAD)
 version=$(sed -nE 's/^project\(LustreOpto VERSION ([0-9.]+).*/\1/p' "$work/source/CMakeLists.txt")
 name="LustreOpto-$version-$platform"
 archive="$name.zip"
-if [ $platform = Linux-x86_64 ]; then archive="$name.tar.gz"; fi
+case $platform in Linux-*) archive="$name.tar.gz" ;; esac
 [ ! -e "$output/$archive" ] || { echo "$output/$archive exists already"; exit 1; }
 if [ $platform = macOS-universal ]; then export HOME="$work/home"; mkdir -p "$HOME"; fi
 
@@ -105,7 +106,9 @@ LustreOpto, and scan again in your host. Do this only for a copy from the addres
 
 IF YOUR HOST DOES NOT FIND IT
 It may be an x64 or ARM64EC app. Use the Windows-x64 download instead.' ;;
-    Linux-x86_64) needs="64-bit Linux (x86-64) with glibc 2.35 or later, as in Ubuntu 22.04"; steps='1. Copy the whole LustreOpto.vst3 folder to ~/.vst3
+    Linux-*) processor=x86-64
+        if [ $platform = Linux-arm64 ]; then processor=ARM64; fi
+        needs="64-bit Linux ($processor) with glibc 2.35 or later, as in Ubuntu 22.04"; steps='1. Copy the whole LustreOpto.vst3 folder to ~/.vst3
 2. Copy LustreOpto.clap to ~/.clap
    You only need the format your host uses. Create the folder if it is not there.
 3. Restart your host and let it scan for new plugins.' ;;
@@ -143,7 +146,11 @@ case $platform in
         if [ $platform = Windows-arm64 ]; then arch=arm64-win; fi
         [ -f "$folder/LustreOpto.vst3/Contents/$arch/LustreOpto.vst3" ] || { echo "not built for $platform"; exit 1; }
         cmake -E tar cf "$archive" --format=zip "$name"; cp "$archive" "$output/" ;;
-    Linux-x86_64) tar czf "$output/$archive" "$name" ;;
+    Linux-*)
+        arch=x86_64-linux
+        if [ $platform = Linux-arm64 ]; then arch=aarch64-linux; fi
+        [ -f "$folder/LustreOpto.vst3/Contents/$arch/LustreOpto.so" ] || { echo "not built for $platform"; exit 1; }
+        tar czf "$output/$archive" "$name" ;;
 esac
 cd "$output"
 # CMake's, because Git Bash on Windows has no shasum outside a login shell; tr: its line endings there.

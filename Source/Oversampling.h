@@ -5,7 +5,7 @@
 
 // The oversampling filters' coefficients, from JUCE's design routine with the settings
 // juce::dsp::Oversampling uses for filterHalfBandFIREquiripple at maximum quality (which the plugin
-// ran until DECISIONS 2026-12-23, performance).
+// ran itself before HalfBandOversampler computed the same samples faster).
 
 #include "dsp/HalfBandOversampler.h"
 

@@ -36,6 +36,9 @@ public:
     /** Takes a given pair (a loaded session's), whoever else holds it: recall comes first. */
     void hold(UnitPair pair)
     {
+        if (!pair.isValid())
+            return;
+
         const juce::ScopedLock guard(lock);
         ++holders[static_cast<std::size_t>(pair.first)];
         ++holders[static_cast<std::size_t>(pair.second)];
@@ -43,9 +46,14 @@ public:
 
     void release(UnitPair pair)
     {
+        if (!pair.isValid())
+            return;
+
         const juce::ScopedLock guard(lock);
-        --holders[static_cast<std::size_t>(pair.first)];
-        --holders[static_cast<std::size_t>(pair.second)];
+
+        for (const int unit : {pair.first, pair.second})
+            if (auto& held = holders[static_cast<std::size_t>(unit)]; held > 0)
+                --held;
     }
 
 private:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Inspect a pickle file WITHOUT executing it (docs/RESEARCH_AND_PLAN.md §7.3).
+"""Inspect a pickle file WITHOUT executing it.
 
 It walks the opcode stream and never calls pickle.load. Large byte payloads are skipped with seek(), so multi-GB files stream
 through in constant memory. It reports:

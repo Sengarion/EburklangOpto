@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 #pragma once
-// Copied from DynSat (Source/dsp/VUMeterBallistics.h at f81a65d); "CLAUDE.md §" references point to DynSat's CLAUDE.md.
+// Shared with DynSat, an unpublished plugin by the same maker.
 
 #include "DSPCommon.h"
 
@@ -12,7 +12,7 @@
 
 namespace lustreopto::dsp
 {
-/** VU meter constants (CLAUDE.md §8, ANSI C16.5). */
+/** VU meter constants (ANSI C16.5). */
 struct VUConstants
 {
     /** Step-response overshoot, as a fraction (1.25 %). */
@@ -69,14 +69,14 @@ inline double vuNaturalFrequency(double zeta, double fraction, double seconds) n
     return 0.5 * (lo + hi) / seconds;
 }
 
-/** One VU meter channel (CLAUDE.md §8): full-wave detector, then an underdamped 2nd-order
+/** One VU meter channel: full-wave detector, then an underdamped 2nd-order
     movement with unity DC gain, discretised exactly (zero-order hold) in double. Runs at the
     base rate. The same dynamics give the 300 ms rise and the 300 ms fall. */
 class VUMeterBallistics
 {
 public:
     /** Main thread. Solves zeta and omegaN and builds D = Phi - I, Phi being the exact (zero-order
-        hold) transition matrix of CLAUDE.md §8. */
+        hold) transition matrix of the second-order system. */
     void prepare(double sampleRate) noexcept
     {
         zeta = vuDampingRatio(VUConstants::overshoot);
@@ -120,7 +120,7 @@ public:
         }
     }
 
-    /** Call once per block (CLAUDE.md §3.4). */
+    /** Call once per block. */
     void flushDenormals() noexcept
     {
         flushDenormal(y);
@@ -156,7 +156,7 @@ private:
     double v = 0.0;
 };
 
-/** Meter readings handed from the audio thread to the UI (CLAUDE.md §3.3, §8): input and output,
+/** Meter readings handed from the audio thread to the UI: input and output,
     left and right, in dBFS. The audio thread stores once per block with release; readers load
     with acquire. VU = dBFS - reference. */
 struct VUMeterReadings

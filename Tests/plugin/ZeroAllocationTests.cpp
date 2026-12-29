@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Real-time rule (CLAUDE.md §3, from DynSat): processBlock never allocates. Global operator new is
+// Real-time rule (docs/ARCHITECTURE.md): processBlock never allocates. Global operator new is
 // replaced for this test executable; it counts only while armed, around processBlock.
 
 #include <catch2/catch_test_macros.hpp>

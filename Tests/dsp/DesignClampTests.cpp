@@ -1,10 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Copied from DynSat (Tests/dsp at f81a65d) with the copied DSP headers; "CLAUDE.md §" references point to DynSat's CLAUDE.md.
-// CLAUDE.md §4: "All filters use the processing rate. Clamp every design frequency to <= 0.45 fs."
-// (The first-order low-pass and peaking clamp cases left with that code, DECISIONS 2026-11-24;
-// the filters LustreOpto uses are checked at the clamp in their own tests.)
+// Every filter is designed at the processing rate, with its frequency clamped to <= 0.45 fs. The
+// filters themselves are checked at the clamp in their own tests.
 //
 // Pass criterion: clampDesignFrequency(f, fs) <= 0.45 fs for every f, equals f when f <= 0.45 fs,
 // and gives a positive finite value (and a positive finite bilinear constant) for f <= 0.
@@ -19,7 +17,7 @@
 namespace dsp = lustreopto::dsp;
 namespace tst = lustreopto::dsptest;
 
-TEST_CASE("DSP 4 clampDesignFrequency never exceeds 0.45 fs and leaves in-range values alone",
+TEST_CASE("DSP clampDesignFrequency never exceeds 0.45 fs and leaves in-range values alone",
           "[dsp]")
 {
     const double rates[] = {32000.0, 44100.0, 48000.0, 96000.0, 192000.0, 768000.0};

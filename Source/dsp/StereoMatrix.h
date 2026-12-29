@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Stereo Mode (DECISIONS 2026-11-24): Linked / Dual Mono / Mid/Side / Mono. The two channels of the
+// Stereo Mode: Linked / Dual Mono / Mid/Side / Mono. The two channels of the
 // plugin are encoded before anything else runs and decoded at the end, so the two compressor
 // channels see L/R, M/S or a mono sum. No JUCE in Source/dsp/.
 //

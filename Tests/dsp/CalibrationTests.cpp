@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Level calibration and knob laws (Source/dsp/Calibration.h; docs/RESEARCH_AND_PLAN.md §2.1, §6).
+// Level calibration and knob laws (Source/dsp/Calibration.h).
 // Expected values are typed in from the plan, not recomputed with the header's formulas.
 
 #include <catch2/catch_test_macros.hpp>
@@ -20,7 +20,7 @@ TEST_CASE("0 VU = +4 dBu = -18 dBFS, so 0 dBFS = +22 dBu", "[calibration]")
     CHECK_THAT(dsp::Calibration::vuReferenceDbfs, WithinAbs(-18.0, 1e-12));
 
     // The hardware's max input (+21 dBu) sits at -1 dBFS; the threshold range +20...-40 dBu at
-    // -2...-62 dBFS (§2.1).
+    // -2...-62 dBFS.
     CHECK_THAT(dsp::dbuToDbfs(21.0), WithinAbs(-1.0, 1e-12));
     CHECK_THAT(dsp::dbuToDbfs(dsp::HardwareRanges::thresholdMaxDbu), WithinAbs(-2.0, 1e-12));
     CHECK_THAT(dsp::dbuToDbfs(dsp::HardwareRanges::thresholdMinDbu), WithinAbs(-62.0, 1e-12));
