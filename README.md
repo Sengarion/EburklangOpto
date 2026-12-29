@@ -20,7 +20,7 @@ tube opto compressor.
 - **macOS:** 12 or later, Apple Silicon or Intel
 - **Windows:** 64-bit Windows 10 or later. On an ARM computer, Windows 11: the ARM64 version is for hosts that run as native ARM64
   apps; for all other hosts, use the x64 version there too
-- **Linux:** x86-64 with glibc 2.35 or later, as in Ubuntu 22.04. There is no ARM64 download yet; build it yourself (below)
+- **Linux:** x86-64 or ARM64, with glibc 2.35 or later, as in Ubuntu 22.04
 - A host that loads VST3 or CLAP plugins (developed for REAPER)
 
 LustreOpto is developed and used on an Apple Silicon Mac. The other versions are built and tested
