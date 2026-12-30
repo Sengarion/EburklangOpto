@@ -49,6 +49,9 @@ Don't build with `-ffast-math`: the non-finite checks depend on normal floating-
   calling the plugin with the transport stopped, the change happens at the next block. If the host stops calling, it happens after
   0.1 seconds, or, when the last block was still playing, after one second plus two of the longest blocks: a host that works ahead can
   be quiet for a while in the middle of playback. The envelope carries over.
+- A host that gives no transport never says that it has stopped, so every block counts as playing there. The plugin asks such a host
+  for a restart, once per new choice, and the change happens in `prepareToPlay`. Until then, delay and reported latency both stay as
+  they were. This works in CLAP; JUCE's VST3 wrapper reports a missing transport as a stopped one.
 
 ## Levels
 
@@ -71,6 +74,8 @@ version hints and the table of 25 units (`Source/dsp/UnitVariations.h`). New par
 A parameter's text must convert back to the same value.
 
 ## Tests
+
+`Tests/clap/` holds a small CLAP host that checks what the host is told, and when (macOS only).
 
 Expected values come from specifications, published figures or theory, never from running the code under test. The shipped model is
 Tolerance 0, so tests of the model use `Tests/plugin/FittedProcessor.h`.

@@ -44,7 +44,8 @@
     (or an offline render) and is committed when it doesn't: on the audio thread at the start of
     a block while the transport is stopped, or on the message thread once the host has stopped
     calling process. The envelope carries over; the new latency is reported from the message
-    thread.
+    thread. A host that gives no transport never says that it has stopped, so there the message
+    thread asks for a restart and prepareToPlay() switches.
 
     Units: each instance draws two of dsp::UnitVariations' 25 units when it is created, one per
     channel, and saves their numbers with its state. Tolerance scales how far they differ from the
@@ -155,7 +156,7 @@ public:
 
     /** Message thread, 20 Hz from the timer (public for tests): reports the active pipeline's
         latency and, once the host has stopped calling process, commits a pending oversampling
-        choice itself. See idleTicksToCommit(). */
+        choice itself. See idleTicksToCommit(). Asks a host without a transport for a restart. */
     void updateFromMessageThread();
 
     /** The analysis drawer's view, set by the editor; kept while the plugin is loaded, not saved.
@@ -248,11 +249,13 @@ private:
         thread while it commits an oversampling change for an idle host. */
     juce::SpinLock engineLock;
     std::atomic<juce::uint32> processCalls{0};
-    std::atomic<bool> lastBlockPlaying{false}; ///< transport playing or offline, at the last block
+    std::atomic<bool> lastBlockPlaying{false}; ///< playing, offline or no transport, at the last block
+    std::atomic<bool> hostHasTransport{true};  ///< at the last block
     std::atomic<double> longestBlockSeconds{0.0}; ///< prepared or seen since
     std::atomic<bool> resetPending{false}; ///< reset() found the engine busy: the next block does it
     juce::uint32 lastProcessCalls = 0; ///< message thread
     int idleTicks = 0;                 ///< message thread
+    int restartRequestedFor = -1;      ///< message thread: the oversampling choice, or -1
 
     bool useExternalSidechain = false;
 

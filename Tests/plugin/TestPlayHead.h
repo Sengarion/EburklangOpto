@@ -12,9 +12,13 @@ namespace lustreopto::test
 struct TestPlayHead final : juce::AudioPlayHead
 {
     bool playing = false;
+    bool known = true; ///< false: a host without a transport
 
     juce::Optional<PositionInfo> getPosition() const override
     {
+        if (!known)
+            return {};
+
         PositionInfo info;
         info.setIsPlaying(playing);
         return info;

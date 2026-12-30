@@ -8,6 +8,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include "PluginProcessor.h"
+#include "TestPlayHead.h"
 
 #include <atomic>
 #include <cmath>
@@ -65,12 +66,14 @@ TEST_CASE("processBlock allocates nothing, while parameters move", "[realtime]")
 {
     const int blockSize = GENERATE(1, 7, 64, 511, 512, 513, 4096);
 
+    lustreopto::test::TestPlayHead transport; // stopped
     LustreOptoAudioProcessor processor;
+    processor.setPlayHead(&transport);
     processor.prepareToPlay(48000.0, blockSize);
 
     juce::AudioBuffer<float> buffer(processor.getTotalNumInputChannels(), blockSize);
     juce::MidiBuffer midi;
-    int switches = 0; // no play head: stopped, so Oversampling commits on the audio thread
+    int switches = 0; // the transport is stopped, so Oversampling commits on the audio thread
 
     for (int block = 0; block < 32; ++block)
     {

@@ -53,3 +53,19 @@ if(APPLE AND CLAP_VALIDATOR_EXECUTABLE)
     set_tests_properties("CLAP rejects random state" PROPERTIES
         PASS_REGULAR_EXPRESSION [=["code"[ ]*:[ ]*"success"]=])
 endif()
+
+# What the host is told about an Oversampling change, on the built CLAP. macOS only: the plugin's
+# timers need the system's main loop, which this small host only runs there.
+if(APPLE)
+    add_executable(OversamplingSwitchTest clap/OversamplingSwitchTest.cpp)
+    target_compile_features(OversamplingSwitchTest PRIVATE cxx_std_20)
+    target_link_libraries(OversamplingSwitchTest
+        PRIVATE
+            clap
+            "-framework CoreFoundation"
+            juce::juce_recommended_warning_flags)
+    add_dependencies(OversamplingSwitchTest LustreOpto_CLAP)
+    add_test(NAME "CLAP: Oversampling changes without losing audio"
+        COMMAND OversamplingSwitchTest "$<TARGET_FILE:LustreOpto_CLAP>"
+                "$<TARGET_BUNDLE_DIR:LustreOpto_CLAP>")
+endif()

@@ -313,6 +313,92 @@ TEST_CASE("Oversampling stays put while the transport plays, however long the bl
     CHECK(processor.getLatencySamples() == 0);
 }
 
+TEST_CASE("Without a transport, Oversampling waits for the restart it asks the host for",
+          "[oversampling]")
+{
+    // Such a host never says that audio has stopped, so each block may be in the middle of it.
+    struct RestartListener final : juce::AudioProcessorListener
+    {
+        int requests = 0;
+        void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails& details) override
+        {
+            requests += details.latencyChanged ? 1 : 0; // the CLAP wrapper: request_restart()
+        }
+    };
+
+    const bool playHeadGiven = GENERATE(false, true);
+    const bool bypass = GENERATE(false, true);
+    CAPTURE(playHeadGiven, bypass);
+    FittedProcessor processor;
+    lustreopto::test::TestPlayHead transport;
+    transport.known = false;
+    if (playHeadGiven)
+        processor.setPlayHead(&transport);
+    auto& state = processor.getValueTreeState();
+    state.getParameter("mix")->setValueNotifyingHost(0.0f);
+    auto* p = state.getParameter("oversampling");
+    processor.prepareToPlay(48000.0, 256);
+    RestartListener host;
+    processor.addListener(&host);
+    juce::AudioBuffer<float> buffer(2, 256);
+    juce::MidiBuffer midi;
+
+    const auto checkImpulse = [&](int delay)
+    {
+        buffer.clear();
+        buffer.setSample(0, 0, 0.1f);
+        if (bypass)
+            processor.processBlockBypassed(buffer, midi);
+        else
+            processor.processBlock(buffer, midi);
+        for (int i = 0; i < 256; ++i)
+            REQUIRE_THAT(buffer.getSample(0, i), WithinAbs(i == delay ? 0.1 : 0.0, 1e-7));
+    };
+    const auto run = [&](int blocks)
+    {
+        for (int n = 0; n < blocks; ++n)
+        {
+            checkImpulse(61);
+            processor.updateFromMessageThread();
+            REQUIRE(processor.getLatencySamples() == 61);
+        }
+    };
+
+    run(3);
+    CHECK(host.requests == 0);
+
+    // One request per new choice, not one per tick; a host may ignore it.
+    p->setValueNotifyingHost(0.0f);
+    run(50);
+    CHECK(processor.isOversamplingPending());
+    CHECK(host.requests == 1);
+
+    // Back to the running choice: nothing to do. Asking again is a new request.
+    p->setValueNotifyingHost(p->convertTo0to1(2.0f));
+    run(5);
+    CHECK(host.requests == 1);
+    p->setValueNotifyingHost(p->convertTo0to1(1.0f));
+    run(5);
+    CHECK(host.requests == 2);
+
+    // An offline render is never interrupted.
+    p->setValueNotifyingHost(p->convertTo0to1(2.0f));
+    run(2);
+    processor.setNonRealtime(true);
+    p->setValueNotifyingHost(p->convertTo0to1(3.0f));
+    run(5);
+    CHECK(host.requests == 2);
+    processor.setNonRealtime(false);
+
+    // The restart.
+    p->setValueNotifyingHost(0.0f);
+    processor.prepareToPlay(48000.0, 256);
+    CHECK(processor.getLatencySamples() == 0);
+    checkImpulse(0);
+    processor.removeListener(&host);
+}
+
 TEST_CASE("After a stopped block, an idle host gets the change within 150 ms", "[oversampling]")
 {
     FittedProcessor processor;

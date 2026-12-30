@@ -382,6 +382,21 @@ void LustreOptoAudioProcessor::updateFromMessageThread()
             commitOversampling();
     }
 
+    // A host without a transport may process without end, so ask it for a restart, once per choice:
+    // prepareToPlay() then switches. Until it does, delay and reported latency stay as they are.
+    // JUCE's only way to ask is to announce a latency change; the CLAP wrapper sends request_restart.
+    const bool pending = isOversamplingPending();
+    const int choice = choiceIndex(oversamplingParam, numPipelines);
+
+    if (!pending)
+        restartRequestedFor = -1;
+    else if (idleTicks == 0 && !hostHasTransport.load() && !isNonRealtime() &&
+             restartRequestedFor != choice)
+    {
+        restartRequestedFor = choice;
+        updateHostDisplay(ChangeDetails().withLatencyChanged(true));
+    }
+
     // JUCE passes a changed latency on: VST3 kLatencyChanged, CLAP request_restart.
     const int latency = latencyToReport.load();
 
@@ -475,13 +490,20 @@ void LustreOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool by
     if (resetPending.load(std::memory_order_relaxed))
         resetState();
 
-    // A playing transport or an offline render is audio in flight: oversampling waits for it.
-    bool running = isNonRealtime();
+    // A playing transport or an offline render is audio in flight: oversampling waits for it. So is
+    // any block of a host without a transport, which never says that it has stopped.
+    bool stopped = false;
+    bool transportKnown = false;
     if (auto* playHead = getPlayHead())
         if (const auto position = playHead->getPosition())
-            running = running || position->getIsPlaying() || position->getIsRecording();
+        {
+            transportKnown = true;
+            stopped = !position->getIsPlaying() && !position->getIsRecording();
+        }
 
+    const bool running = !stopped || isNonRealtime();
     lastBlockPlaying.store(running);
+    hostHasTransport.store(transportKnown);
     const double blockSeconds = buffer.getNumSamples() / pipelineRate;
     if (blockSeconds > longestBlockSeconds.load(std::memory_order_relaxed))
         longestBlockSeconds.store(blockSeconds);
