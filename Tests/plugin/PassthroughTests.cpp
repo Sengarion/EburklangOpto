@@ -498,7 +498,7 @@ TEST_CASE("Default layout is stereo in/out with the sidechain off", "[passthroug
     CHECK_FALSE(processor.getBus(true, 1)->isEnabled());
 }
 
-TEST_CASE("CPU: real-time load per oversampling choice (hidden; run by name)", "[.][cpu]")
+TEST_CASE("CPU: real-time load per oversampling choice and Timing mode (hidden; run by name)", "[.][cpu]")
 {
     // Stereo, 48 kHz, 512-sample blocks, programme-like noise compressed by about 10 dB.
     // LUSTREOPTO_CPU_DRAWER=1 measures with the Harmonics view open (the clean twins running).
@@ -506,12 +506,14 @@ TEST_CASE("CPU: real-time load per oversampling choice (hidden; run by name)", "
         juce::SystemStats::getEnvironmentVariable("LUSTREOPTO_CPU_DRAWER", "0").getIntValue();
 
     for (int choice = 0; choice < 4; ++choice)
+        for (int timing = 0; timing < 4; ++timing)
     {
         LustreOptoAudioProcessor processor; // as shipped: Tolerance 100 %
         processor.drawerView.store(drawer);
         auto& apvts = processor.getValueTreeState();
 
         for (const auto& [id, v] : {std::pair{"oversampling", static_cast<float>(choice)},
+                                    std::pair{"timing", static_cast<float>(timing)},
                                     std::pair{"threshold", -20.0f}})
         {
             auto* p = apvts.getParameter(id);
@@ -536,7 +538,7 @@ TEST_CASE("CPU: real-time load per oversampling choice (hidden; run by name)", "
 
         const double seconds = juce::Time::highResolutionTicksToSeconds(
             juce::Time::getHighResolutionTicks() - start);
-        std::printf("oversampling choice %d: %.1f %% of real time (one core)\n", choice,
+        std::printf("oversampling choice %d, timing %d: %.2f %% of real time (one core)\n", choice, timing,
                     100.0 * seconds / (blocks * 512.0 / 48000.0));
     }
 }
