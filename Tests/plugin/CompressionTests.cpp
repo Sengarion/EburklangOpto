@@ -652,6 +652,57 @@ TEST_CASE("Bypass and pending oversampling preserve the running release", "[bypa
     }
 }
 
+TEST_CASE("Oversampling after a change of Timing goes on with the gain that is heard", "[oversampling]")
+{
+    // The other pipelines last ran in another mode, or never. The transport is stopped, so the change
+    // comes with the next block. The same plugin without that change shows what is expected.
+    juce::MidiBuffer midi;
+
+    for (const int before : {0, 3})
+        for (const int after : {1, 3, 0})
+        {
+            if (before == after)
+                continue;
+
+            CAPTURE(before, after);
+            std::array<FittedProcessor, 2> processors;
+            std::array<lustreopto::test::TestPlayHead, 2> transports; // stopped
+            std::array<double, 2> gr{};
+
+            for (std::size_t p = 0; p < 2; ++p)
+            {
+                auto& processor = processors[p];
+                processor.setPlayHead(&transports[p]);
+                set(processor, "threshold", -30);
+                set(processor, "release", 5);
+                set(processor, "timing", static_cast<float>(before));
+                processor.prepareToPlay(fs, 256);
+                juce::AudioBuffer<float> buffer(processor.getTotalNumInputChannels(), 256);
+
+                for (int n = 0; n < 230; ++n)
+                {
+                    if (n == 100)
+                        set(processor, "timing", static_cast<float>(after));
+                    if (n == 210 && p == 1)
+                        set(processor, "oversampling", 1);
+
+                    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+                        for (int i = 0; i < 256; ++i)
+                            buffer.setSample(ch, i, (n < 208 ? 0.5f : 0.0f) *
+                                                        std::sin(0.13f * static_cast<float>(n * 256 + i)));
+
+                    processor.processBlock(buffer, midi);
+
+                    if (n == 210)
+                        gr[p] = processor.getGainReductionDb();
+                }
+            }
+
+            REQUIRE(processors[1].getActivePipeline() == 1);
+            CHECK_THAT(gr[1], WithinAbs(gr[0], 0.3));
+        }
+}
+
 TEST_CASE("Returning to Linked from Dual Mono or Mid/Side centres gain within 50 ms",
           "[compression][stereo]")
 {

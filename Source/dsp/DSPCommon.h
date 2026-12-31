@@ -370,6 +370,20 @@ public:
     void start() noexcept { position = 0; }
     bool isActive() const noexcept { return position < length; }
 
+    /** The incoming gain of the last nextGain(); 1 when idle. */
+    double getGain() const noexcept
+    {
+        return static_cast<double>(position) / static_cast<double>(length);
+    }
+
+    /** Goes to where `other` is in its fade, whatever its length. */
+    void copyPosition(const LinearCrossfade& other) noexcept
+    {
+        position = other.isActive()
+                       ? std::min(length - 1, static_cast<int>(std::lround(other.getGain() * length)))
+                       : length;
+    }
+
     double nextGain() noexcept
     {
         if (position < length)

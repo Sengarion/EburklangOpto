@@ -551,6 +551,91 @@ private:
 using TwoStageOpto = BasicTwoStageOpto<double>;
 
 //==============================================================================
+/** Which Timing mode is heard: one, or a 20 ms crossfade from a blend of any to one.
+
+    A mode change that comes during a crossfade starts the next one from the blend heard at that
+    moment, so the output never steps. */
+class TimingModeFade
+{
+public:
+    static constexpr double seconds = 0.02;
+
+    void prepare(double sampleRate) noexcept { fade.setLengthSeconds(seconds, sampleRate); }
+
+    TimingMode getMode() const noexcept { return mode; }
+    bool isActive() const noexcept { return fade.isActive(); }
+
+    /** Ends any crossfade. */
+    void finish() noexcept { fade.setLength(fade.getLength()); }
+
+    /** One mode at once, without a crossfade. */
+    void jumpTo(TimingMode newMode) noexcept
+    {
+        mode = newMode;
+        finish();
+    }
+
+    void start(TimingMode newMode) noexcept
+    {
+        const double in = isActive() ? fade.getGain() : 1.0;
+
+        for (auto& w : from)
+            w *= 1.0 - in;
+
+        from[index(mode)] += in;
+        mode = newMode;
+        fade.start();
+    }
+
+    /** True while this mode is heard, or about to be. */
+    bool uses(TimingMode m) const noexcept
+    {
+        return m == mode || (isActive() && from[index(m)] > 0.0);
+    }
+
+    /** The blend as last given by next(). valueOf(mode) gives a mode's own output. */
+    template <typename ValueOf>
+    auto current(ValueOf valueOf) const noexcept
+    {
+        return isActive() ? blend(fade.getGain(), valueOf) : valueOf(mode);
+    }
+
+    /** One sample. */
+    template <typename ValueOf>
+    auto next(ValueOf valueOf) noexcept
+    {
+        return isActive() ? blend(fade.nextGain(), valueOf) : valueOf(mode);
+    }
+
+    /** Goes on as `other`, which may run at another rate. */
+    void copyState(const TimingModeFade& other) noexcept
+    {
+        mode = other.mode;
+        from = other.from;
+        fade.copyPosition(other.fade);
+    }
+
+private:
+    static constexpr std::size_t index(TimingMode m) noexcept { return static_cast<std::size_t>(m); }
+
+    template <typename ValueOf>
+    auto blend(double in, ValueOf valueOf) const noexcept
+    {
+        auto sum = in * valueOf(mode);
+
+        for (std::size_t m = 0; m < from.size(); ++m)
+            if (from[m] > 0.0)
+                sum += (1.0 - in) * from[m] * valueOf(static_cast<TimingMode>(m));
+
+        return sum;
+    }
+
+    TimingMode mode = TimingMode::Manual;
+    std::array<double, 4> from{}; ///< the weights at the start of the crossfade; their sum is 1
+    LinearCrossfade fade;
+};
+
+//==============================================================================
 /** FIXED / MANUAL / FIX./MAN. timing: two branches in parallel on the target GR (dB). Each
     is a peak hold, like the hardware's diode and timing capacitor: a one-pole attack while the
     target is higher, and a discharge that doesn't look at the target until it meets it. In dB the
@@ -561,7 +646,7 @@ using TwoStageOpto = BasicTwoStageOpto<double>;
     FIXED outputs the fast branch, MANUAL the manual branch, FIX./MAN. the larger of the two.
     FIX./2A (not on the CL 1B) is the larger of the fast branch and a third, TwoStageOpto, which
     follows the fast branch and only runs in that mode.
-    Switching modes crossfades the output over 20 ms, so it never steps.
+    Switching modes crossfades the output over 20 ms (TimingModeFade), so it never steps.
 
     Attack times are one-pole time constants (63 % of a step); release times are the tail's time
     constant, and the ramp far above the knee runs at releaseKneeDb / release dB/s. ControlPath converts the knob
@@ -570,7 +655,7 @@ template <typename T>
 class BasicTimingNetwork
 {
 public:
-    static constexpr double switchFadeSeconds = 0.02;
+    static constexpr double switchFadeSeconds = TimingModeFade::seconds;
 
     /** TwoStageOpto answers in milliseconds, so it runs on every n-th sample only, at no less than this
         rate (Hz). It is the costliest part of the control path, and the attenuator after it smooths
@@ -582,7 +667,7 @@ public:
         sampleRate = newSampleRate;
         setFixedTimes(fixedAttackSeconds, fixedReleaseSeconds);
         setManualTimes(attackSeconds, releaseSeconds);
-        fade.setLengthSeconds(switchFadeSeconds, sampleRate);
+        fade.prepare(sampleRate);
         optoInterval = std::max(1, static_cast<int>(sampleRate / optoRate));
         opto.prepare(sampleRate / optoInterval);
         reset();
@@ -614,19 +699,17 @@ public:
         opto.setTimeScales(attackScale, releaseScale);
     }
 
-    /** Changes the mode; the output crossfades from the old mode's to the new one's. */
+    /** Changes the mode; the output crossfades from what is heard now to the new mode's. */
     void setMode(TimingMode newMode) noexcept
     {
-        if (newMode == mode)
+        if (newMode == fade.getMode())
             return;
 
-        // TwoStageOpto wasn't running: it takes over what the old mode holds.
+        // TwoStageOpto wasn't running: it takes over the GR that is held now.
         if (newMode == TimingMode::FixedOpto && !runsOpto())
-            opto.settleAt(optoGr = branch(mode));
+            opto.settleAt(optoGr = fade.current([this](TimingMode m) { return branch(m); }));
 
-        previousMode = mode;
-        mode = newMode;
-        fade.start();
+        fade.start(newMode);
     }
 
     /** FIX./2A's photocell. */
@@ -638,8 +721,7 @@ public:
         fast = manual = optoGr = T{};
         optoWait = 0;
         opto.reset();
-        fade.setLength(fade.getLength());
-        previousMode = mode;
+        fade.finish();
     }
 
     void flushDenormals() noexcept
@@ -655,11 +737,7 @@ public:
     }
 
     /** True while TwoStageOpto has to run: in FIX./2A, and while it fades out. */
-    bool runsOpto() const noexcept
-    {
-        return mode == TimingMode::FixedOpto ||
-               (previousMode == TimingMode::FixedOpto && fade.isActive());
-    }
+    bool runsOpto() const noexcept { return fade.uses(TimingMode::FixedOpto); }
 
     /** process() for a known runsOpto(), so that a block's loop doesn't carry what it doesn't use. */
     template <bool withOpto>
@@ -676,22 +754,18 @@ public:
                 optoGr = opto.process(fast);
             }
 
-        const T out = branch(mode);
-
-        if (!fade.isActive())
-            return out;
-
-        const double in = fade.nextGain();
-        return in * out + (1.0 - in) * branch(previousMode);
+        return fade.next([this](TimingMode m) { return branch(m); });
     }
 
-    // Transfer physical state only. The destination owns its rate and timing coefficients.
+    // Transfer physical state and what is heard of it. The destination owns its rate and timing
+    // coefficients.
     void copyHistory(const BasicTimingNetwork& other) noexcept
     {
         fast = other.fast;
         manual = other.manual;
         optoGr = other.optoGr;
         opto.copyHistory(other.opto);
+        fade.copyState(other.fade);
     }
 
     /** GR (dB) where the release turns from a ramp into an exponential tail. */
@@ -709,7 +783,7 @@ public:
                                    const BasicTimingNetwork<double>& b) noexcept
     {
         BasicTimingNetwork t;
-        t.mode = t.previousMode = a.mode;
+        t.fade.jumpTo(a.fade.getMode());
         t.releaseKneeDb = a.releaseKneeDb;
         t.fastAttack = {a.fastAttack, b.fastAttack};
         t.fastRelease = {a.fastRelease, b.fastRelease};
@@ -783,8 +857,7 @@ private:
     T fast{}, manual{}, optoGr{};
     BasicTwoStageOpto<T> opto;
     int optoInterval = 1, optoWait = 0;
-    TimingMode mode = TimingMode::Manual, previousMode = TimingMode::Manual;
-    LinearCrossfade fade;
+    TimingModeFade fade;
 };
 
 using TimingNetwork = BasicTimingNetwork<double>;
@@ -1013,12 +1086,10 @@ struct CellLaw
 class ControlVoltageTiming
 {
 public:
-    static constexpr double switchFadeSeconds = 0.02;
-
     void prepare(double newSampleRate) noexcept
     {
         sampleRate = newSampleRate;
-        fade.setLengthSeconds(switchFadeSeconds, sampleRate);
+        fade.prepare(sampleRate);
         opto.prepare(sampleRate);
         reset();
     }
@@ -1041,20 +1112,15 @@ public:
 
     void setMode(TimingMode newMode) noexcept
     {
-        if (newMode == mode)
-            return;
-
-        previousMode = mode;
-        mode = newMode;
-        fade.start();
+        if (newMode != fade.getMode())
+            fade.start(newMode);
     }
 
     void reset() noexcept
     {
         fast = manual = optoVolts = 0.0;
         opto.reset();
-        fade.setLength(fade.getLength());
-        previousMode = mode;
+        fade.finish();
     }
 
     void flushDenormals() noexcept
@@ -1075,13 +1141,7 @@ public:
         // All branches always run, so a mode switch only crossfades between settled states.
         optoVolts = controlForGr(opto.process(grForControl(fast)));
 
-        const double out = select(mode);
-
-        if (!fade.isActive())
-            return out;
-
-        const double in = fade.nextGain();
-        return in * out + (1.0 - in) * select(previousMode);
+        return fade.next([this](TimingMode m) { return select(m); });
     }
 
 private:
@@ -1115,8 +1175,7 @@ private:
     double offset = 0.0;
     double fast = 0.0, manual = 0.0, optoVolts = 0.0;
     TwoStageOpto opto;
-    TimingMode mode = TimingMode::Manual, previousMode = TimingMode::Manual;
-    LinearCrossfade fade;
+    TimingModeFade fade;
 };
 
 //==============================================================================
