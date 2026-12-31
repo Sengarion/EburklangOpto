@@ -14,8 +14,8 @@
 
 #include <cmath>
 
-namespace dsp = lustreopto::dsp;
-namespace tst = lustreopto::dsptest;
+namespace dsp = orlumeopto::dsp;
+namespace tst = orlumeopto::dsptest;
 
 TEST_CASE("DSP clampDesignFrequency never exceeds 0.45 fs and leaves in-range values alone",
           "[dsp]")

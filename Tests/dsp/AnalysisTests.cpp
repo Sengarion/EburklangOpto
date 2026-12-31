@@ -22,8 +22,8 @@
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-namespace dsp = lustreopto::dsp;
-namespace test = lustreopto::dsptest;
+namespace dsp = orlumeopto::dsp;
+namespace test = orlumeopto::dsptest;
 
 namespace
 {

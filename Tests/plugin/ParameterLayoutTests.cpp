@@ -34,7 +34,7 @@ struct ChoiceSpec
 
 TEST_CASE("Every parameter in the plan exists, and nothing else", "[parameters]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
 
     const std::set<std::string> expected{"inputDrive", "threshold", "ratio",   "attack",
                                          "release",    "timing",    "gain",    "mix",
@@ -52,7 +52,7 @@ TEST_CASE("Every parameter in the plan exists, and nothing else", "[parameters]"
 
 TEST_CASE("Float parameters have the planned ranges and defaults", "[parameters]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
     auto& apvts = processor.getValueTreeState();
 
     const FloatSpec specs[] = {
@@ -78,7 +78,7 @@ TEST_CASE("Float parameters have the planned ranges and defaults", "[parameters]
 
 TEST_CASE("Ratio, attack and release use a log knob law", "[parameters]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
     auto& apvts = processor.getValueTreeState();
 
     // Half the travel lands on the geometric mean of the range.
@@ -89,7 +89,7 @@ TEST_CASE("Ratio, attack and release use a log knob law", "[parameters]")
 
 TEST_CASE("Choice parameters have the planned choices and defaults", "[parameters]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
     auto& apvts = processor.getValueTreeState();
 
     const ChoiceSpec specs[] = {
@@ -115,7 +115,7 @@ TEST_CASE("Choice parameters have the planned choices and defaults", "[parameter
 
 TEST_CASE("Value text carries the units", "[parameters]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
     auto& apvts = processor.getValueTreeState();
 
     const auto text = [&](const char* id, float value)
@@ -137,7 +137,7 @@ TEST_CASE("Value text carries the units", "[parameters]")
 TEST_CASE("Value -> text -> value -> text is stable for every parameter", "[parameters]")
 {
     // The same check as clap-validator's param-conversions test, at more points.
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
 
     for (auto* p : processor.getParameters())
     {

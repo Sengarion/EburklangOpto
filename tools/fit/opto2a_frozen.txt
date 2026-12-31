@@ -1,5 +1,5 @@
 # FIX./2A against the LA-2A recordings: parameters found on the training recordings only.
-# Written by lustreopto-fit <data> opto2a freeze; read by opto2a frozen. See docs/VALIDATION.md.
+# Written by orlumeopto-fit <data> opto2a freeze; read by opto2a frozen. See docs/VALIDATION.md.
 note.cell = as shipped: dsp::TwoStageOptoParams, fitted to positions 4, 5, 7, 8, 10 of the same stretch
 note.dataset = Optical Dynamic Range Compressors (LA-2A, CL 1B), version 1, DOI 10.34740/kaggle/dsv/8968089
 note.file = LA2A_analog_train.pickle, SHA-256 ee3507b0fcef0c8383015b898692abfe2c36252c9497b21b23772041326e2abe

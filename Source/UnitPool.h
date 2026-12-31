@@ -15,7 +15,7 @@
 class UnitPool
 {
 public:
-    using UnitPair = lustreopto::dsp::UnitPair;
+    using UnitPair = orlumeopto::dsp::UnitPair;
 
     static UnitPool& get()
     {
@@ -61,7 +61,7 @@ private:
 
     int drawOne(int excluded)
     {
-        std::array<int, lustreopto::dsp::UnitVariations::count> candidates{};
+        std::array<int, orlumeopto::dsp::UnitVariations::count> candidates{};
         int found = 0, fewest = 0;
 
         for (int unit = 0; unit < static_cast<int>(holders.size()); ++unit)
@@ -87,5 +87,5 @@ private:
 
     juce::CriticalSection lock;
     juce::Random random;
-    std::array<int, lustreopto::dsp::UnitVariations::count> holders{};
+    std::array<int, orlumeopto::dsp::UnitVariations::count> holders{};
 };

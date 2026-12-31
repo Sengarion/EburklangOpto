@@ -15,8 +15,8 @@
 
 #include <cmath>
 
-namespace dsp = lustreopto::dsp;
-namespace tst = lustreopto::dsptest;
+namespace dsp = orlumeopto::dsp;
+namespace tst = orlumeopto::dsptest;
 
 TEST_CASE("DSP driveGain maps 0...1 to 10^(30 d / 20) and clamps outside", "[dsp]")
 {

@@ -22,8 +22,8 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace dsp = lustreopto::dsp;
-namespace test = lustreopto::dsptest;
+namespace dsp = orlumeopto::dsp;
+namespace test = orlumeopto::dsptest;
 using Mode = dsp::TimingMode;
 
 namespace
@@ -267,7 +267,7 @@ TEST_CASE("A new oversampling rate takes over a change of Timing mode", "[contro
                 run(from, fs, 0.0, since);
                 const double heard = test::toDb(gain);
 
-                // As LustreOptoAudioProcessor hands over.
+                // As OrlumeOptoAudioProcessor hands over.
                 to.reset();
                 to.setSettings(from.getSettings());
                 to.copyEnvelope(from);

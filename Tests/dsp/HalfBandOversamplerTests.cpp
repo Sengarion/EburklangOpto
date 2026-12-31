@@ -16,7 +16,7 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace dsp = lustreopto::dsp;
+namespace dsp = orlumeopto::dsp;
 
 namespace
 {

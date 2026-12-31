@@ -3,7 +3,7 @@
 
 # JUCE's setStateInformation returns void. The pinned CLAP wrapper therefore reports
 # success for every nonempty stream. Change only its final handoff in a build-local copy.
-function(lustre_opto_clap_state_adapter)
+function(orlume_opto_clap_state_adapter)
     get_target_property(root clap_juce_sources CLAP_JUCE_SOURCE_DIR)
     set(wrapper "${root}/src/wrapper/clap-juce-wrapper.cpp")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${wrapper}")
@@ -13,7 +13,7 @@ function(lustre_opto_clap_state_adapter)
         processor->setStateInformation(chunkMemory.getData(), (int)chunkMemory.getSize());
         chunkMemory.reset();
         return true;]=])
-    set(checked [=[        auto* opto = dynamic_cast<LustreOptoAudioProcessor*>(processor.get());
+    set(checked [=[        auto* opto = dynamic_cast<OrlumeOptoAudioProcessor*>(processor.get());
         const auto size = chunkMemory.getSize();
         const bool restored = opto != nullptr &&
             size <= static_cast<size_t>(std::numeric_limits<int>::max()) &&
@@ -22,7 +22,7 @@ function(lustre_opto_clap_state_adapter)
         return restored;]=])
     string(REPLACE "${original}" "${checked}" adapted "${source}")
     if(adapted STREQUAL source)
-        message(FATAL_ERROR "CLAP state loader changed. Review cmake/LustreClapState.cmake.")
+        message(FATAL_ERROR "CLAP state loader changed. Review cmake/OrlumeClapState.cmake.")
     endif()
 
     # After the wrapper's own includes: it first asks JUCE for the X11 headers it needs on Linux.
@@ -31,10 +31,10 @@ function(lustre_opto_clap_state_adapter)
     string(REPLACE "${lastInclude}" "${lastInclude}#undef min\n#undef max\n#include <limits>\n#include \"PluginProcessor.h\"\n"
            included "${adapted}")
     if(included STREQUAL adapted)
-        message(FATAL_ERROR "CLAP wrapper includes changed. Review cmake/LustreClapState.cmake.")
+        message(FATAL_ERROR "CLAP wrapper includes changed. Review cmake/OrlumeClapState.cmake.")
     endif()
 
-    set(dir "${CMAKE_CURRENT_BINARY_DIR}/LustreClap")
+    set(dir "${CMAKE_CURRENT_BINARY_DIR}/OrlumeClap")
     set(unit "clap-juce-wrapper.cpp")
     file(GENERATE OUTPUT "${dir}/${unit}"
          CONTENT "${included}")
@@ -50,4 +50,4 @@ function(lustre_opto_clap_state_adapter)
     list(REMOVE_ITEM units "${root}/src/wrapper/${unit}")
     set_property(TARGET clap_juce_sources PROPERTY INTERFACE_SOURCES "${units};${dir}/${unit}")
 endfunction()
-lustre_opto_clap_state_adapter()
+orlume_opto_clap_state_adapter()

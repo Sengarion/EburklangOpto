@@ -21,7 +21,7 @@
 #include <memory>
 #include <vector>
 
-/** LustreOpto's JUCE AudioProcessor.
+/** Orlume Opto's JUCE AudioProcessor.
 
     The CL 1B model, oversampled.
 
@@ -60,11 +60,11 @@
     residual ("added") and the clean twin's output ("clean", the wet minus the residual), both
     measured at the circuit's output: after the Stereo Mode decode,
     before Mix, Output Trim and Level Match, which only change level or blend. Summed to mono. */
-class LustreOptoAudioProcessor : public juce::AudioProcessor, private juce::Timer
+class OrlumeOptoAudioProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
-    LustreOptoAudioProcessor();
-    ~LustreOptoAudioProcessor() override;
+    OrlumeOptoAudioProcessor();
+    ~OrlumeOptoAudioProcessor() override;
 
     void prepareToPlay(double sampleRate, int maximumExpectedSamplesPerBlock) override;
     void releaseResources() override;
@@ -110,7 +110,7 @@ public:
     juce::AudioProcessorValueTreeState& getValueTreeState() noexcept { return apvts; }
 
     /** This instance's two units (0...24 each). Any thread. */
-    lustreopto::dsp::UnitPair getUnits() const noexcept;
+    orlumeopto::dsp::UnitPair getUnits() const noexcept;
 
     /** Swaps both units for two others, at random. Message thread; the audio fades over to them.
         For a copied plugin, which arrives with the original's units. */
@@ -124,7 +124,7 @@ public:
 
     /** VU readings (dBFS, per channel) of the raw input and of the final output, VU ballistics at the
         base rate, stored once per block. */
-    const lustreopto::dsp::VUMeterReadings& getMeterReadings() const noexcept { return meters; }
+    const orlumeopto::dsp::VUMeterReadings& getMeterReadings() const noexcept { return meters; }
 
     /** Longest stretch processed in one go. */
     static constexpr int maxChunkSize = 512;
@@ -133,6 +133,7 @@ public:
     static constexpr double rampSeconds = 0.02;
 
     /** Root tag of the saved state. Part of the session format: never change it. */
+    // The plugin's former name, FINAL: every saved project has it (docs/BRAND_MIGRATION.md).
     static constexpr auto stateType = "LustreOptoState";
 
     /** Pipelines Off, 2x, 4x, 8x: indices 0...3 = the `oversampling` choices. */
@@ -175,22 +176,22 @@ public:
 
     /** The Harmonics view's samples (clean twin and residual at the circuit's output, mono, base
         rate). */
-    const lustreopto::dsp::ScopeRing& getScope() const noexcept { return scope; }
+    const orlumeopto::dsp::ScopeRing& getScope() const noexcept { return scope; }
 
     /** The Gain Reduction view's history (per compressor channel, ~5 ms segments). */
-    const lustreopto::dsp::GainReductionHistory& getGainReductionHistory() const noexcept
+    const orlumeopto::dsp::GainReductionHistory& getGainReductionHistory() const noexcept
     {
         return grHistory;
     }
 
 private:
-    struct alignas(lustreopto::dsp::Pair) Pipeline // see Pair.h
+    struct alignas(orlumeopto::dsp::Pair) Pipeline // see Pair.h
     {
-        lustreopto::dsp::HalfBandOversampler main, key;
-        lustreopto::dsp::HalfBandOversampler analysis; ///< the residual's; only ever goes down
+        orlumeopto::dsp::HalfBandOversampler main, key;
+        orlumeopto::dsp::HalfBandOversampler analysis; ///< the residual's; only ever goes down
         bool built = false;
-        lustreopto::dsp::ControlPath control;
-        lustreopto::dsp::StereoAudioPath path; ///< both channels
+        orlumeopto::dsp::ControlPath control;
+        orlumeopto::dsp::StereoAudioPath path; ///< both channels
         int factorLog2 = 0;
         int latency = 0;
     };
@@ -265,23 +266,23 @@ private:
         model), the new ones take over there, and it ramps back. */
     juce::SmoothedValue<double> unitSpread;
     static constexpr double unitRampSeconds = 0.05;
-    lustreopto::dsp::UnitPair units; ///< the pair processing (audio side)
+    orlumeopto::dsp::UnitPair units; ///< the pair processing (audio side)
     bool unitsMoving = false;        ///< spreadRamp isn't constant in this chunk
 
     /** The instance's pair, held in UnitPool: first + 256 x second, so both change at once. */
     std::atomic<int> unitPair{0};
-    void setUnits(lustreopto::dsp::UnitPair pair) noexcept;
+    void setUnits(orlumeopto::dsp::UnitPair pair) noexcept;
 
     juce::SmoothedValue<float> bypassAmount;
     bool firstBlock = true;
-    lustreopto::dsp::LevelMatcher levelMatcher;
+    orlumeopto::dsp::LevelMatcher levelMatcher;
 
     /** Stereo Mode: encodes the two channels (L/R, M/S or the mono sum) before everything but the
         meters, Level Match's input power and host bypass, and decodes after Output Trim. */
-    lustreopto::dsp::StereoMatrix stereo;
+    orlumeopto::dsp::StereoMatrix stereo;
 
     // Driven, encoded input for Mix, and raw input for bypass and Level Match.
-    std::array<lustreopto::dsp::BlockDelay, 2> dryDelay, bypassDelay;
+    std::array<orlumeopto::dsp::BlockDelay, 2> dryDelay, bypassDelay;
 
     // Scratch, sized in prepareToPlay() (no allocation on the audio thread).
     juce::AudioBuffer<float> wet, dry, raw, keyScratch;
@@ -289,20 +290,20 @@ private:
     std::array<std::vector<double>, 2> gainRamp; ///< per channel, the current pipeline's
 
     // Analysis drawer.
-    lustreopto::dsp::ScopeRing scope;
-    lustreopto::dsp::GainReductionHistory grHistory;
+    orlumeopto::dsp::ScopeRing scope;
+    orlumeopto::dsp::GainReductionHistory grHistory;
     juce::AudioBuffer<float> residualBuffer, cleanBuffer;
     bool analysing = false;
     std::vector<float> driveRamp, mixRamp, trimRamp;
 
     /** Meter ballistics per channel, input and output. */
-    std::array<lustreopto::dsp::VUMeterBallistics, 2> inputVu, outputVu;
-    lustreopto::dsp::VUMeterReadings meters;
+    std::array<orlumeopto::dsp::VUMeterBallistics, 2> inputVu, outputVu;
+    orlumeopto::dsp::VUMeterReadings meters;
 
     std::atomic<float> gainReductionDb{0.0f};
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LustreOptoAudioProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OrlumeOptoAudioProcessor)
 };
 
 // The pipelines hold Pairs: with less alignment the plugin crashes on Windows (Pair.h).
-static_assert(alignof(LustreOptoAudioProcessor) >= alignof(lustreopto::dsp::Pair));
+static_assert(alignof(OrlumeOptoAudioProcessor) >= alignof(orlumeopto::dsp::Pair));

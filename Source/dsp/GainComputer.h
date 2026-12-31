@@ -17,7 +17,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 /** Static-curve constants, refitted jointly with the dynamics over all programme material
     (tools/fit; held-out envelope error 0.818 dB). On the steady sine points of
@@ -150,4 +150,4 @@ private:
     double width = 0.0;
     double centre = 0.0;
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

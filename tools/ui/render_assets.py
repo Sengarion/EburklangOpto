@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 """
-LustreOpto: photoreal UI assets, rendered headless with Blender 4.5 (Cycles).
+Orlume Opto: photoreal UI assets, rendered headless with Blender 4.5 (Cycles).
 
 Run (from the repo root):
   "$BLENDER" -b --factory-startup --python tools/ui/render_assets.py -- \
       --out Resources/ui [--only knob|switch|toggle|vu|plate] [--preview]
 
 The approach and the shared helpers (PNG io, scene, lights, materials, lathe, oblique shear, screws, rack panel) come
-from LustreTX's Tools/ui/render_assets.py. Everything is procedural: no external textures.
+from Orlume TX's Tools/ui/render_assets.py. Everything is procedural: no external textures.
 
 Conventions: orthographic camera looking down -Z (image right = +X, image up = +Y), 100 px per Blender unit
 (1 BU = 10 mm), key light from the image's upper left, so shadows fall to the lower right. Raised parts are drawn in a

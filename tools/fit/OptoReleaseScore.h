@@ -36,7 +36,7 @@
 
 namespace optofit
 {
-namespace dsp = lustreopto::dsp;
+namespace dsp = orlumeopto::dsp;
 
 inline constexpr double sampleRate = 48000.0;
 inline constexpr int frameSamples = 480;
@@ -601,7 +601,7 @@ struct Manifest
     void write(std::ostream& out) const
     {
         out << "# FIX./2A against the LA-2A recordings: parameters found on the training recordings only.\n"
-               "# Written by lustreopto-fit <data> opto2a freeze; read by opto2a frozen. See docs/VALIDATION.md.\n";
+               "# Written by orlumeopto-fit <data> opto2a freeze; read by opto2a frozen. See docs/VALIDATION.md.\n";
         for (const auto& [key, value] : notes)
             out << "note." << key << " = " << value << "\n";
 

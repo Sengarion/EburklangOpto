@@ -1,4 +1,4 @@
-# Builds, tests, packs and validates LustreOpto for Linux on ARM64. Apart from build.yml because the
+# Builds, tests, packs and validates Orlume Opto for Linux on ARM64. Apart from build.yml because the
 # validators have no download for it: they are built here too.
 name: Linux ARM
 
@@ -32,7 +32,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: LustreOpto-Linux-arm64
+          name: OrlumeOpto-Linux-arm64
           path: out/
           if-no-files-found: error
 

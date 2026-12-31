@@ -25,7 +25,7 @@ using Catch::Matchers::WithinAbs;
 
 namespace
 {
-bool setLayout(LustreOptoAudioProcessor& processor, const juce::AudioChannelSet& main,
+bool setLayout(OrlumeOptoAudioProcessor& processor, const juce::AudioChannelSet& main,
                const juce::AudioChannelSet& sidechain)
 {
     juce::AudioProcessor::BusesLayout layout;
@@ -43,7 +43,7 @@ double probe(long n, double sampleRate)
 }
 
 /** Runs 0.5 s of the probe in blocks and returns channel 0's output. */
-std::vector<float> runProbe(LustreOptoAudioProcessor& processor, double sampleRate, int blockSize)
+std::vector<float> runProbe(OrlumeOptoAudioProcessor& processor, double sampleRate, int blockSize)
 {
     const int channels = processor.getTotalNumInputChannels();
     const auto total = static_cast<long>(0.5 * sampleRate);
@@ -87,7 +87,7 @@ double misalignment(const std::vector<float>& out, double sampleRate, int delay)
     oversampling Off, where the poles are left out). So the best
     alignment must fall between the latency and the latency plus that delay (rounded up), and
     there the output must match within the path's level and phase tolerance. */
-void checkUnityAtLatency(LustreOptoAudioProcessor& processor, double sampleRate, int blockSize)
+void checkUnityAtLatency(OrlumeOptoAudioProcessor& processor, double sampleRate, int blockSize)
 {
     const int latency = processor.getLatencySamples();
     const auto out = runProbe(processor, sampleRate, blockSize);
@@ -137,7 +137,7 @@ TEST_CASE("Below the knee: unity gain at the reported latency, every oversamplin
     p->setValueNotifyingHost(p->convertTo0to1(static_cast<float>(choice)));
     processor.prepareToPlay(sampleRate, 512);
     CHECK(processor.getActivePipeline() ==
-          LustreOptoAudioProcessor::effectivePipeline(sampleRate, choice));
+          OrlumeOptoAudioProcessor::effectivePipeline(sampleRate, choice));
     constexpr int delays[]{0, 49, 61, 65}; // JUCE's half-band cascades, whole samples
     CHECK(processor.getLatencySamples() == delays[processor.getActivePipeline()]);
     checkUnityAtLatency(processor, sampleRate, 512);
@@ -146,7 +146,7 @@ TEST_CASE("Below the knee: unity gain at the reported latency, every oversamplin
 TEST_CASE("Oversampling is capped at a 384 kHz processing rate", "[oversampling]")
 {
     // base x factor <= 384 kHz: choice Off / 2x / 4x / 8x -> pipeline index.
-    using P = LustreOptoAudioProcessor;
+    using P = OrlumeOptoAudioProcessor;
     const struct
     {
         double rate;
@@ -169,7 +169,7 @@ TEST_CASE("Oversampling waits while the transport plays and commits when it stop
     const int requested = GENERATE(0, 1, 3);
     constexpr int delays[]{0, 49, 61, 65}; // JUCE's half-band cascades, whole samples
     FittedProcessor processor;
-    lustreopto::test::TestPlayHead transport;
+    orlumeopto::test::TestPlayHead transport;
     transport.playing = true;
     processor.setPlayHead(&transport);
     auto& state = processor.getValueTreeState();
@@ -227,7 +227,7 @@ TEST_CASE("A host that stops calling process gets the change from the message th
     const bool offline = GENERATE(false, true);
     CAPTURE(offline);
     FittedProcessor processor;
-    lustreopto::test::TestPlayHead transport;
+    orlumeopto::test::TestPlayHead transport;
     transport.playing = true; // the last block the host sent was playing
     processor.setPlayHead(&transport);
     processor.getValueTreeState().getParameter("mix")->setValueNotifyingHost(0.0f);
@@ -278,7 +278,7 @@ TEST_CASE("Oversampling stays put while the transport plays, however long the bl
                                Host{48000.0, 8192, 1}, Host{44100.0, 65536, 1}, Host{192000.0, 65536, 1});
     CAPTURE(host.rate, host.blockSize, host.burst);
     FittedProcessor processor;
-    lustreopto::test::TestPlayHead transport;
+    orlumeopto::test::TestPlayHead transport;
     transport.playing = true;
     processor.setPlayHead(&transport);
     processor.prepareToPlay(host.rate, host.blockSize);
@@ -331,7 +331,7 @@ TEST_CASE("Without a transport, Oversampling waits for the restart it asks the h
     const bool bypass = GENERATE(false, true);
     CAPTURE(playHeadGiven, bypass);
     FittedProcessor processor;
-    lustreopto::test::TestPlayHead transport;
+    orlumeopto::test::TestPlayHead transport;
     transport.known = false;
     if (playHeadGiven)
         processor.setPlayHead(&transport);
@@ -402,7 +402,7 @@ TEST_CASE("Without a transport, Oversampling waits for the restart it asks the h
 TEST_CASE("After a stopped block, an idle host gets the change within 150 ms", "[oversampling]")
 {
     FittedProcessor processor;
-    lustreopto::test::TestPlayHead transport; // stopped
+    orlumeopto::test::TestPlayHead transport; // stopped
     processor.setPlayHead(&transport);
     processor.prepareToPlay(48000.0, 8192);
     juce::AudioBuffer<float> buffer(2, 8192);
@@ -501,14 +501,14 @@ TEST_CASE("Default layout is stereo in/out with the sidechain off", "[passthroug
 TEST_CASE("CPU: real-time load per oversampling choice and Timing mode (hidden; run by name)", "[.][cpu]")
 {
     // Stereo, 48 kHz, 512-sample blocks, programme-like noise compressed by about 10 dB.
-    // LUSTREOPTO_CPU_DRAWER=1 measures with the Harmonics view open (the clean twins running).
+    // ORLUMEOPTO_CPU_DRAWER=1 measures with the Harmonics view open (the clean twins running).
     const int drawer =
-        juce::SystemStats::getEnvironmentVariable("LUSTREOPTO_CPU_DRAWER", "0").getIntValue();
+        juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_CPU_DRAWER", "0").getIntValue();
 
     for (int choice = 0; choice < 4; ++choice)
         for (int timing = 0; timing < 4; ++timing)
     {
-        LustreOptoAudioProcessor processor; // as shipped: Tolerance 100 %
+        OrlumeOptoAudioProcessor processor; // as shipped: Tolerance 100 %
         processor.drawerView.store(drawer);
         auto& apvts = processor.getValueTreeState();
 

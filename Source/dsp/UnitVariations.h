@@ -16,7 +16,7 @@
 #include <array>
 #include <cstddef>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 /** One unit's scale factors on the fitted model; all 1 is the fitted model itself. */
 struct UnitCharacter
@@ -103,4 +103,4 @@ struct UnitPair
 
     friend constexpr bool operator==(const UnitPair&, const UnitPair&) = default;
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

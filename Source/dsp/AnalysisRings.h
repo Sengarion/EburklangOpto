@@ -17,7 +17,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 /** The Harmonics drawer's samples, mono, at the base rate: the clean signal (the circuit's clean
     twin) and the residual (what the nonlinear stages add, AudioPath::setAnalysis). */
@@ -185,4 +185,4 @@ private:
     std::array<double, 2> minGain{1.0, 1.0};
     double maxPeak = 0.0;
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

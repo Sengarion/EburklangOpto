@@ -14,8 +14,8 @@ sample (survey.py); the plugin's render is already aligned with x.
 Only the rows that compress least are used: threshold 0 dBu (the first 27 training rows). Their spread shows how much
 gain reduction still moves the response: a sweep maps time to frequency, so GR that changes during it looks like EQ.
 
-Plugin renders come from the hidden "[colour]" test with LUSTREOPTO_COLOUR_SPLIT=train, LUSTREOPTO_COLOUR_ROWS=27 and
-LUSTREOPTO_COLOUR_SECONDS=41 (see Tests/plugin/ColourRenderTests.cpp); give each as label=path.
+Plugin renders come from the hidden "[colour]" test with ORLUMEOPTO_COLOUR_SPLIT=train, ORLUMEOPTO_COLOUR_ROWS=27 and
+ORLUMEOPTO_COLOUR_SECONDS=41 (see Tests/plugin/ColourRenderTests.cpp); give each as label=path.
 
 It ends with the fit that sets dsp::AudioPathConstants::hfPoleHz: the hardware's top end as two coincident first-order
 poles (one per transformer), and as one for comparison.

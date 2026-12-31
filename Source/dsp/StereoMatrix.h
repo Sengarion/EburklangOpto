@@ -24,7 +24,7 @@
 #include <numbers>
 #include <vector>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 /** Same order as params::StereoMode. */
 enum class StereoMode
@@ -175,4 +175,4 @@ private:
     std::size_t writeIndex = 0;
     std::size_t steadyCount = 1;
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

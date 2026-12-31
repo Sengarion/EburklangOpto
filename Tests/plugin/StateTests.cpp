@@ -15,13 +15,13 @@ using Catch::Matchers::WithinAbs;
 
 namespace
 {
-void setValue(LustreOptoAudioProcessor& processor, const char* id, float value)
+void setValue(OrlumeOptoAudioProcessor& processor, const char* id, float value)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     p->setValueNotifyingHost(p->convertTo0to1(value));
 }
 
-float value(LustreOptoAudioProcessor& processor, const char* id)
+float value(OrlumeOptoAudioProcessor& processor, const char* id)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     return p->convertFrom0to1(p->getValue());
@@ -50,14 +50,14 @@ float tolerance(const char* id)
 
 TEST_CASE("State round-trips every parameter", "[state]")
 {
-    LustreOptoAudioProcessor source;
+    OrlumeOptoAudioProcessor source;
     for (const auto& s : saved)
         setValue(source, s.id, s.value);
 
     juce::MemoryBlock block;
     source.getStateInformation(block);
 
-    LustreOptoAudioProcessor target;
+    OrlumeOptoAudioProcessor target;
     target.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
 
     for (const auto& s : saved)
@@ -69,7 +69,7 @@ TEST_CASE("State round-trips every parameter", "[state]")
 
 TEST_CASE("State with a foreign root tag is ignored", "[state]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
     setValue(processor, "threshold", -30.0f);
 
     juce::XmlElement foreign("SomethingElse");
@@ -83,12 +83,12 @@ TEST_CASE("State with a foreign root tag is ignored", "[state]")
 
 TEST_CASE("Parameters missing from the state return to their defaults", "[state]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
     setValue(processor, "ratio", 9.0f);
     setValue(processor, "mix", 20.0f);
 
     // A state holding only the root tag: every parameter falls back to its default.
-    juce::XmlElement empty(LustreOptoAudioProcessor::stateType);
+    juce::XmlElement empty(OrlumeOptoAudioProcessor::stateType);
     juce::MemoryBlock block;
     juce::AudioProcessor::copyXmlToBinary(empty, block);
     processor.setStateInformation(block.getData(), static_cast<int>(block.getSize()));
@@ -99,7 +99,7 @@ TEST_CASE("Parameters missing from the state return to their defaults", "[state]
 
 TEST_CASE("Checked state restore rejects invalid chunks without changing the current preset", "[state]")
 {
-    LustreOptoAudioProcessor processor;
+    OrlumeOptoAudioProcessor processor;
     setValue(processor, "threshold", -30.0f);
 
     juce::MemoryBlock savedState;

@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace lustreopto::ui
+namespace orlumeopto::ui
 {
 namespace
 {
@@ -62,7 +62,7 @@ juce::String hzLabel(double hz)
 } // namespace
 
 //==============================================================================
-HarmonicsView::HarmonicsView(LustreOptoAudioProcessor& owner) : processor(owner)
+HarmonicsView::HarmonicsView(OrlumeOptoAudioProcessor& owner) : processor(owner)
 {
     setOpaque(true);
     setInterceptsMouseClicks(false, false);
@@ -351,7 +351,7 @@ void HarmonicsView::paint(juce::Graphics& g)
 }
 
 //==============================================================================
-GainReductionView::GainReductionView(LustreOptoAudioProcessor& owner)
+GainReductionView::GainReductionView(OrlumeOptoAudioProcessor& owner)
     : processor(owner), entries(static_cast<std::size_t>(dsp::GainReductionHistory::size))
 {
     setOpaque(true);
@@ -602,7 +602,7 @@ void GainReductionView::paint(juce::Graphics& g)
 }
 
 //==============================================================================
-AnalysisDrawer::AnalysisDrawer(LustreOptoAudioProcessor& owner)
+AnalysisDrawer::AnalysisDrawer(OrlumeOptoAudioProcessor& owner)
     : processor(owner), harmonics(owner), gainReduction(owner)
 {
     addChildComponent(harmonics);
@@ -802,4 +802,4 @@ void AnalysisDrawer::paintOverChildren(juce::Graphics& g)
         }
     }
 }
-} // namespace lustreopto::ui
+} // namespace orlumeopto::ui

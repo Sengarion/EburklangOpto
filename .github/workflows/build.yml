@@ -1,4 +1,4 @@
-# Builds, tests and packs LustreOpto for macOS, Windows and Linux. The downloads are under the run's
+# Builds, tests and packs Orlume Opto for macOS, Windows and Linux. The downloads are under the run's
 # Artifacts; publishing them in a release is done by hand.
 name: Build
 
@@ -57,7 +57,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: LustreOpto-${{ matrix.name }}
+          name: OrlumeOpto-${{ matrix.name }}
           path: out/
           if-no-files-found: error
 

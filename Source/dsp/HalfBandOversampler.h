@@ -18,7 +18,7 @@
 #include <memory>
 #include <vector>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 /** One direction of a 2x half-band stage. The filter has an odd length N = 4 m + 3; every second
     tap is 0 except the middle one, so one phase is a symmetric FIR of (N + 1) / 2 taps and the
@@ -290,4 +290,4 @@ private:
     bool pad = false;
     int latencySamples = 0;
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

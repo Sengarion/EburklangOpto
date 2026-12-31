@@ -12,14 +12,14 @@
 #include <memory>
 #include <vector>
 
-class LustreOptoAudioProcessor;
+class OrlumeOptoAudioProcessor;
 
-namespace lustreopto::ui
+namespace orlumeopto::ui
 {
 /** The rendered UI images (Blender, tools/ui/render_assets.py), shared by every open editor in the
     process. Nothing is decoded up front: an image is decoded when first drawn, scaled once
     (area-averaged) to the exact physical pixel size it is shown at, and only that copy is kept.
-    Painting is then a 1:1 copy. Adapted from LustreTX. Without built-in images has() is false and
+    Painting is then a 1:1 copy. Adapted from Orlume TX. Without built-in images has() is false and
     the editor draws plain shapes instead. */
 class UiImages
 {
@@ -239,17 +239,17 @@ private:
     float staticScale = 0.0f;
     juce::SharedResourcePointer<UiImages> images;
 };
-} // namespace lustreopto::ui
+} // namespace orlumeopto::ui
 
-/** LustreOpto's editor: a rendered champagne rack panel. Knobs, selectors, toggles and the
+/** Orlume Opto's editor: a rendered champagne rack panel. Knobs, selectors, toggles and the
     VU meter are children whose component IDs are their parameter IDs (the meter's is "vu");
     Oversampling and Tolerance are in the settings menu, opened from the top strip. The
     panel, its legends and scales are painted once into a cached image. */
-class LustreOptoAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer
+class OrlumeOptoAudioProcessorEditor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
-    explicit LustreOptoAudioProcessorEditor(LustreOptoAudioProcessor& owner);
-    ~LustreOptoAudioProcessorEditor() override;
+    explicit OrlumeOptoAudioProcessorEditor(OrlumeOptoAudioProcessor& owner);
+    ~OrlumeOptoAudioProcessorEditor() override;
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -260,9 +260,9 @@ public:
     /** Runs the needle mechanics for `seconds` with the current readings (the timer's work). */
     void advanceMeter(double seconds);
 
-    const lustreopto::ui::VuMeter& getVuMeter() const noexcept { return vu; }
-    lustreopto::ui::AnalysisDrawer& getDrawer() noexcept { return drawer; }
-    lustreopto::ui::SettingsMenu& getSettingsMenu() noexcept { return settingsMenu; }
+    const orlumeopto::ui::VuMeter& getVuMeter() const noexcept { return vu; }
+    orlumeopto::ui::AnalysisDrawer& getDrawer() noexcept { return drawer; }
+    orlumeopto::ui::SettingsMenu& getSettingsMenu() noexcept { return settingsMenu; }
 
     /** The drawer's span: the faceplate between the rack ears. */
     static constexpr int drawerLeft = 36;
@@ -285,20 +285,20 @@ private:
     void updateUnits();
     juce::String oversamplingStatus;
     void paintPanel(juce::Graphics& g);
-    lustreopto::ui::Knob& addKnob(const char* parameterID, float capRadius);
+    orlumeopto::ui::Knob& addKnob(const char* parameterID, float capRadius);
 
-    LustreOptoAudioProcessor& audioProcessor;
-    lustreopto::ui::PanelLookAndFeel lookAndFeel;
+    OrlumeOptoAudioProcessor& audioProcessor;
+    orlumeopto::ui::PanelLookAndFeel lookAndFeel;
 
-    std::vector<std::unique_ptr<lustreopto::ui::Knob>> knobs;
+    std::vector<std::unique_ptr<orlumeopto::ui::Knob>> knobs;
     std::vector<std::unique_ptr<juce::SliderParameterAttachment>> knobAttachments;
-    std::unique_ptr<lustreopto::ui::RotarySwitch> timingSwitch, scHpfSwitch, meterSwitch,
+    std::unique_ptr<orlumeopto::ui::RotarySwitch> timingSwitch, scHpfSwitch, meterSwitch,
         stereoSwitch;
-    std::unique_ptr<lustreopto::ui::ToggleSwitch> sourceToggle, matchToggle;
-    lustreopto::ui::VuMeter vu;
-    lustreopto::ui::AnalysisDrawer drawer; ///< over the panel; rises from the bottom edge
-    lustreopto::ui::MenuButton settingsButton;
-    lustreopto::ui::SettingsMenu settingsMenu; ///< on top of everything
+    std::unique_ptr<orlumeopto::ui::ToggleSwitch> sourceToggle, matchToggle;
+    orlumeopto::ui::VuMeter vu;
+    orlumeopto::ui::AnalysisDrawer drawer; ///< over the panel; rises from the bottom edge
+    orlumeopto::ui::MenuButton settingsButton;
+    orlumeopto::ui::SettingsMenu settingsMenu; ///< on top of everything
 
     NeedleMechanics needle;
     double lastTick = 0.0;
@@ -309,5 +309,5 @@ private:
     juce::TooltipWindow tooltips{this, 1000};
     float panelCacheScale = 0.0f;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LustreOptoAudioProcessorEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OrlumeOptoAudioProcessorEditor)
 };

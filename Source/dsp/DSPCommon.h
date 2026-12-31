@@ -4,7 +4,7 @@
 #pragma once
 
 // DSP primitives, shared with DynSat (an unpublished plugin by the same maker) and trimmed to what
-// LustreOpto uses. No JUCE in Source/dsp/.
+// Orlume Opto uses. No JUCE in Source/dsp/.
 //
 // All filters run in double: coefficients and state. The flux emphasis poles sit very close
 // to z = 1 at high processing rates (High-Nickel's 12.6 Hz pole at 96 kHz x 8 has
@@ -17,7 +17,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 inline constexpr double pi = std::numbers::pi;
 
@@ -396,4 +396,4 @@ private:
     int length = 1;
     int position = 1;
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

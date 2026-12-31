@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 struct LevelMatchConstants
 {
@@ -95,4 +95,4 @@ private:
     double outputPower = 0.0;
     double validInput = 1.0, validOutput = 1.0; ///< the powers when the input was last above the floor
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

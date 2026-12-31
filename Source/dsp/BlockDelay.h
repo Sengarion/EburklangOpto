@@ -10,7 +10,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 class BlockDelay
 {
@@ -46,4 +46,4 @@ private:
     std::vector<float> line; ///< the last `past` samples, then the block
     std::size_t past = 0, delay = 0;
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# LustreOpto: optical compressor modelled on the Tube-Tech CL 1B (VST3, CLAP).
+# Orlume Opto: optical compressor modelled on the Tube-Tech CL 1B (VST3, CLAP).
 # See docs/HOW_IT_WORKS.md for the model and docs/ARCHITECTURE.md for the rules the code follows.
 cmake_minimum_required(VERSION 3.22)
 
@@ -10,7 +10,7 @@ cmake_minimum_required(VERSION 3.22)
 # back to macOS 12 (tools/release/package.sh).
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
 
-project(LustreOpto VERSION 0.2.3 LANGUAGES C CXX)
+project(OrlumeOpto VERSION 0.2.4 LANGUAGES C CXX)
 
 # The DSP uses GNU vector types, which Microsoft's own compiler lacks: use clang-cl on Windows.
 if (MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -31,14 +31,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON) # Linux: the static DSP library goes into shared objects
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>") # no redistributable needed
 
-option(LUSTREOPTO_BUILD_STANDALONE "Build the development app" OFF)
-option(LUSTREOPTO_BUILD_TESTS "Build the Catch2 test suite" ON)
+option(ORLUMEOPTO_BUILD_STANDALONE "Build the development app" OFF)
+option(ORLUMEOPTO_BUILD_TESTS "Build the Catch2 test suite" ON)
 if (WIN32)
-    set(LUSTREOPTO_TOOLS_DEFAULT OFF) # tools/fit maps files the POSIX way
+    set(ORLUMEOPTO_TOOLS_DEFAULT OFF) # tools/fit maps files the POSIX way
 else()
-    set(LUSTREOPTO_TOOLS_DEFAULT ON)
+    set(ORLUMEOPTO_TOOLS_DEFAULT ON)
 endif()
-option(LUSTREOPTO_BUILD_TOOLS "Build the dataset fitting tool (tools/fit)" ${LUSTREOPTO_TOOLS_DEFAULT})
+option(ORLUMEOPTO_BUILD_TOOLS "Build the dataset fitting tool (tools/fit)" ${ORLUMEOPTO_TOOLS_DEFAULT})
 
 include(FetchContent)
 
@@ -56,109 +56,115 @@ FetchContent_Declare(clap-juce-extensions
     GIT_PROGRESS TRUE)
 
 FetchContent_MakeAvailable(JUCE clap-juce-extensions)
-include(cmake/LustreClapState.cmake)
+include(cmake/OrlumeClapState.cmake)
 
 # Framework-agnostic DSP: no JUCE include paths, so anything in Source/dsp/ that
-# includes JUCE fails to compile in LustreOptoDSPTests. JUCE's recommended flag targets only add
+# includes JUCE fails to compile in OrlumeOptoDSPTests. JUCE's recommended flag targets only add
 # compiler options (optimisation, warnings).
-add_library(LustreOptoDSP STATIC Source/dsp/TubeStage.cpp)
-target_include_directories(LustreOptoDSP PUBLIC Source)
-target_compile_features(LustreOptoDSP PUBLIC cxx_std_20)
-target_link_libraries(LustreOptoDSP
+add_library(OrlumeOptoDSP STATIC Source/dsp/TubeStage.cpp)
+target_include_directories(OrlumeOptoDSP PUBLIC Source)
+target_compile_features(OrlumeOptoDSP PUBLIC cxx_std_20)
+target_link_libraries(OrlumeOptoDSP
     PRIVATE
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
-# Only macOS installs the plugins after a build: Windows' VST3 folder needs administrator rights.
-if (APPLE)
-    set(LUSTREOPTO_INSTALL TRUE)
-else()
-    set(LUSTREOPTO_INSTALL FALSE)
+# Off by default, so that a build never replaces the plugins you work with. macOS only: Windows' VST3 folder
+# needs administrator rights.
+option(ORLUMEOPTO_INSTALL "Copy the plugins to ~/Library/Audio/Plug-Ins after building (macOS)" OFF)
+if (NOT APPLE)
+    set(ORLUMEOPTO_INSTALL OFF)
 endif()
 
-set(LUSTREOPTO_JUCE_FORMATS VST3)
-if (LUSTREOPTO_BUILD_STANDALONE)
-    list(APPEND LUSTREOPTO_JUCE_FORMATS Standalone)
+set(ORLUMEOPTO_JUCE_FORMATS VST3)
+if (ORLUMEOPTO_BUILD_STANDALONE)
+    list(APPEND ORLUMEOPTO_JUCE_FORMATS Standalone)
 endif()
 
-juce_add_plugin(LustreOpto
-    PRODUCT_NAME "LustreOpto"
-    COMPANY_NAME "Holtackers"
+# The codes and IDs are FINAL and keep the plugin's former name (LustreOpto, before 0.2.4): hosts find the
+# plugin in saved projects by them. See docs/BRAND_MIGRATION.md.
+juce_add_plugin(OrlumeOpto
+    PRODUCT_NAME "Orlume Opto"
+    COMPANY_NAME "Holtackers Audio"
     PLUGIN_MANUFACTURER_CODE Hltk
     PLUGIN_CODE Lopt
     BUNDLE_ID com.holtackers.lustreopto
-    FORMATS ${LUSTREOPTO_JUCE_FORMATS}
+    FORMATS ${ORLUMEOPTO_JUCE_FORMATS}
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES Fx Dynamics
-    COPY_PLUGIN_AFTER_BUILD ${LUSTREOPTO_INSTALL})
+    COPY_PLUGIN_AFTER_BUILD ${ORLUMEOPTO_INSTALL})
 
 # CLAP via the wrapper. DO_COPY FALSE: the wrapper's copy step runs before anything signs the
 # bundle, so the installed .clap would fail `codesign --verify`.
-clap_juce_extensions_plugin(TARGET LustreOpto
+clap_juce_extensions_plugin(TARGET OrlumeOpto
     CLAP_ID "com.holtackers.lustreopto"
     CLAP_FEATURES audio-effect compressor stereo mono
     CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 16
     CLAP_USE_JUCE_PARAMETER_RANGES DISCRETE
     DO_COPY FALSE)
 
-# Ad-hoc sign the whole bundle (as JUCE does for VST3), then install it.
+# Ad-hoc sign the whole bundle (as JUCE does for VST3), then install it if asked to.
 if (APPLE)
-    set(LUSTREOPTO_CLAP_INSTALL_DIR "$ENV{HOME}/Library/Audio/Plug-Ins/CLAP")
-    add_custom_command(TARGET LustreOpto_CLAP POST_BUILD
-        COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:LustreOpto_CLAP>"
-        COMMAND ${CMAKE_COMMAND} -E rm -rf "${LUSTREOPTO_CLAP_INSTALL_DIR}/LustreOpto.clap"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${LUSTREOPTO_CLAP_INSTALL_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:LustreOpto_CLAP>"
-            "${LUSTREOPTO_CLAP_INSTALL_DIR}/LustreOpto.clap"
+    add_custom_command(TARGET OrlumeOpto_CLAP POST_BUILD
+        COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:OrlumeOpto_CLAP>"
         VERBATIM)
+    if (ORLUMEOPTO_INSTALL)
+        set(ORLUMEOPTO_CLAP_INSTALL_DIR "$ENV{HOME}/Library/Audio/Plug-Ins/CLAP")
+        add_custom_command(TARGET OrlumeOpto_CLAP POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E rm -rf "${ORLUMEOPTO_CLAP_INSTALL_DIR}/Orlume Opto.clap"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${ORLUMEOPTO_CLAP_INSTALL_DIR}"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:OrlumeOpto_CLAP>"
+                "${ORLUMEOPTO_CLAP_INSTALL_DIR}/Orlume Opto.clap"
+            VERBATIM)
+    endif()
 endif()
 
-if (APPLE AND TARGET LustreOpto_Standalone)
+if (APPLE AND TARGET OrlumeOpto_Standalone)
     # The development app is signed locally and never installed.
-    add_custom_command(TARGET LustreOpto_Standalone POST_BUILD
-        COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:LustreOpto_Standalone>"
+    add_custom_command(TARGET OrlumeOpto_Standalone POST_BUILD
+        COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:OrlumeOpto_Standalone>"
         VERBATIM)
 endif()
 
-target_sources(LustreOpto
+target_sources(OrlumeOpto
     PRIVATE
         Source/AnalysisDrawer.cpp
         Source/PluginEditor.cpp
         Source/PluginProcessor.cpp)
 
-target_include_directories(LustreOpto
+target_include_directories(OrlumeOpto
     PUBLIC
         Source)
 
 # Rendered UI images (Blender, tools/ui/render_assets.py). Without them the editor draws plain
 # shapes, so a checkout without Resources/ui still builds. The contact sheet and the previews
 # are for review only.
-file(GLOB LUSTREOPTO_UI_IMAGES CONFIGURE_DEPENDS
+file(GLOB ORLUMEOPTO_UI_IMAGES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Resources/ui/*.png ${CMAKE_CURRENT_SOURCE_DIR}/Resources/ui/*.jpg)
-list(FILTER LUSTREOPTO_UI_IMAGES EXCLUDE REGEX "contact_sheet")
+list(FILTER ORLUMEOPTO_UI_IMAGES EXCLUDE REGEX "contact_sheet")
 
-if (LUSTREOPTO_UI_IMAGES)
-    juce_add_binary_data(LustreOptoUiAssets
-        HEADER_NAME LustreOptoUiAssets.h
-        NAMESPACE LustreOptoUi
-        SOURCES ${LUSTREOPTO_UI_IMAGES})
-    target_link_libraries(LustreOpto PRIVATE LustreOptoUiAssets)
-    target_compile_definitions(LustreOpto PUBLIC LUSTREOPTO_UI_ASSETS=1)
+if (ORLUMEOPTO_UI_IMAGES)
+    juce_add_binary_data(OrlumeOptoUiAssets
+        HEADER_NAME OrlumeOptoUiAssets.h
+        NAMESPACE OrlumeOptoUi
+        SOURCES ${ORLUMEOPTO_UI_IMAGES})
+    target_link_libraries(OrlumeOpto PRIVATE OrlumeOptoUiAssets)
+    target_compile_definitions(OrlumeOpto PUBLIC ORLUMEOPTO_UI_ASSETS=1)
 endif()
 
-target_compile_definitions(LustreOpto
+target_compile_definitions(OrlumeOpto
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
 
-target_link_libraries(LustreOpto
+target_link_libraries(OrlumeOpto
     PRIVATE
-        LustreOptoDSP
+        OrlumeOptoDSP
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -167,23 +173,23 @@ target_link_libraries(LustreOpto
 
 # Elsewhere, link-time optimisation needs a matching LLVM linker and archiver.
 if (APPLE)
-    target_link_libraries(LustreOpto PUBLIC juce::juce_recommended_lto_flags)
+    target_link_libraries(OrlumeOpto PUBLIC juce::juce_recommended_lto_flags)
 endif()
 
 # Dataset fitting tool: runs the plugin's own control path, so
 # no JUCE, like the DSP tests. Not installed.
-if (LUSTREOPTO_BUILD_TOOLS)
+if (ORLUMEOPTO_BUILD_TOOLS)
     find_package(Threads REQUIRED)
-    add_executable(lustreopto-fit tools/fit/FitControlPath.cpp)
-    target_link_libraries(lustreopto-fit
+    add_executable(orlumeopto-fit tools/fit/FitControlPath.cpp)
+    target_link_libraries(orlumeopto-fit
         PRIVATE
-            LustreOptoDSP
+            OrlumeOptoDSP
             Threads::Threads
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
 endif()
 
-if (LUSTREOPTO_BUILD_TESTS)
+if (ORLUMEOPTO_BUILD_TESTS)
     FetchContent_Declare(Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
         GIT_TAG v3.16.1

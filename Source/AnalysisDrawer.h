@@ -12,15 +12,15 @@
 #include <memory>
 #include <vector>
 
-class LustreOptoAudioProcessor;
+class OrlumeOptoAudioProcessor;
 
-namespace lustreopto::ui
+namespace orlumeopto::ui
 {
 /** Harmonics: live spectra of the clean signal (grey: a clean, linear twin of the circuit) and of
     what the circuit adds to it (amber: the circuit's output minus that twin), both at the
-    circuit's output, before Mix, Output Trim and Level Match (LustreOptoAudioProcessor's
+    circuit's output, before Mix, Output Trim and Level Match (OrlumeOptoAudioProcessor's
     analysis). Only what changes the drive moves them: Drive, Gain, the gain reduction, Heat.
-    Ported from LustreTX's Harmonics drawer.
+    Ported from Orlume TX's Harmonics drawer.
 
     Level: 0 dB = a full-scale sine. Each point is the power in a 1/12-octave band around it
     (divided by the Hann window's noise bandwidth, so a sine reads its own level); where the band
@@ -28,7 +28,7 @@ namespace lustreopto::ui
 class HarmonicsView final : public juce::Component, private juce::Timer
 {
 public:
-    explicit HarmonicsView(LustreOptoAudioProcessor& owner);
+    explicit HarmonicsView(OrlumeOptoAudioProcessor& owner);
 
     void paint(juce::Graphics& g) override;
     void resized() override { grid = {}; }
@@ -53,7 +53,7 @@ private:
     float xFor(double hz) const;
     float yFor(float db) const;
 
-    LustreOptoAudioProcessor& processor;
+    OrlumeOptoAudioProcessor& processor;
     double rate = 0.0;
     int size = 0;
     std::unique_ptr<juce::dsp::FFT> fft;
@@ -71,7 +71,7 @@ private:
 class GainReductionView final : public juce::Component, private juce::Timer
 {
 public:
-    explicit GainReductionView(LustreOptoAudioProcessor& owner);
+    explicit GainReductionView(OrlumeOptoAudioProcessor& owner);
 
     void paint(juce::Graphics& g) override;
     void resized() override { grid = {}; }
@@ -92,8 +92,8 @@ private:
     void read();
     juce::Rectangle<float> plotArea() const;
 
-    LustreOptoAudioProcessor& processor;
-    std::vector<lustreopto::dsp::GainReductionHistory::Entry> entries;
+    OrlumeOptoAudioProcessor& processor;
+    std::vector<orlumeopto::dsp::GainReductionHistory::Entry> entries;
     float rangeDb = 12.0f;
     float rangeShown = -1.0f; ///< the range the grid image was drawn for
     int channelsShown = 1;    ///< 1, or 2 in Dual Mono and Mid/Side
@@ -101,7 +101,7 @@ private:
     juce::Image grid;
 };
 
-/** The analysis drawer, after LustreTX's: a tab with a chevron on the panel's bottom edge; a click
+/** The analysis drawer, after Orlume TX's: a tab with a chevron on the panel's bottom edge; a click
     slides the drawer up over the lower part of the panel, another slides it back down. Its title
     line chooses the view: HARMONICS or GAIN REDUCTION. Open and view are kept in the processor
     (drawerView, drawerPage) while the plugin is loaded, so a reopened editor shows them again. */
@@ -110,7 +110,7 @@ class AnalysisDrawer final : public juce::Component,
                              private juce::Timer
 {
 public:
-    explicit AnalysisDrawer(LustreOptoAudioProcessor& owner);
+    explicit AnalysisDrawer(OrlumeOptoAudioProcessor& owner);
 
     static constexpr int tabWidth = 60, tabHeight = 18;
     static constexpr int bodyHeight = 250;
@@ -121,7 +121,7 @@ public:
     void setOpen(bool open, bool animate);
     bool isOpen() const noexcept { return target > 0.5f; }
 
-    /** 1 Harmonics, 2 Gain Reduction (LustreOptoAudioProcessor::DrawerView). */
+    /** 1 Harmonics, 2 Gain Reduction (OrlumeOptoAudioProcessor::DrawerView). */
     void setPage(int page);
     int getPage() const noexcept { return page; }
 
@@ -150,7 +150,7 @@ private:
     void updateViews();
     juce::Rectangle<int> bodyArea() const { return getLocalBounds().withTrimmedTop(tabHeight); }
 
-    LustreOptoAudioProcessor& processor;
+    OrlumeOptoAudioProcessor& processor;
     HarmonicsView harmonics;
     GainReductionView gainReduction;
     int page = 1;
@@ -158,4 +158,4 @@ private:
     double animationStart = 0.0;
     int baseX = 0, baseWidth = 0, editorH = 0;
 };
-} // namespace lustreopto::ui
+} // namespace orlumeopto::ui

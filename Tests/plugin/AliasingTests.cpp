@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Aliasing through the whole plugin, at 48 kHz for each
-// oversampling choice. Prints the report (run LustreOptoTests "[aliasing]") and checks the
+// oversampling choice. Prints the report (run OrlumeOptoTests "[aliasing]") and checks the
 // targets.
 //
 // Method: steady tones sit exactly on FFT bins (65536 points, rectangular window, whole periods),
@@ -29,7 +29,7 @@
 #include <set>
 #include <vector>
 
-namespace params = lustreopto::params;
+namespace params = orlumeopto::params;
 
 namespace
 {
@@ -40,7 +40,7 @@ constexpr int fftSize = 1 << fftOrder;
 constexpr double binHz = fs / fftSize;
 const char* const factorNames[] = {"Off", "2x", "4x", "8x"};
 
-void set(LustreOptoAudioProcessor& processor, const char* id, float value)
+void set(OrlumeOptoAudioProcessor& processor, const char* id, float value)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     REQUIRE(p != nullptr);
@@ -61,7 +61,7 @@ double bin2hz(long b)
 
 /** Runs settle + fftSize samples of x(n) through a configured processor; returns channel 0 of
     the last fftSize samples. */
-std::vector<float> render(const std::function<void(LustreOptoAudioProcessor&)>& configure,
+std::vector<float> render(const std::function<void(OrlumeOptoAudioProcessor&)>& configure,
                           int oversampling, double settleSeconds,
                           const std::function<double(long)>& x, float* grOut = nullptr)
 {
@@ -202,7 +202,7 @@ TEST_CASE("Aliasing report: static tones, Drive 0 / +12 / +24 dB, no compression
             for (int os = 0; os < 4; ++os)
             {
                 const auto out = render(
-                    [drive](LustreOptoAudioProcessor& p)
+                    [drive](OrlumeOptoAudioProcessor& p)
                     {
                         set(p, params::threshold, 20.0f);
                         set(p, params::inputDrive, drive);
@@ -255,7 +255,7 @@ TEST_CASE("Aliasing report: under compression, FIXED, 60 Hz + 9 kHz, about 15 dB
     {
         float gr = 0.0f;
         const auto out = render(
-            [](LustreOptoAudioProcessor& p)
+            [](OrlumeOptoAudioProcessor& p)
             {
                 set(p, params::timing, static_cast<float>(params::Timing::Fixed));
                 set(p, params::threshold, -9.0f);

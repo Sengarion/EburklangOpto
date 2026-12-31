@@ -18,7 +18,7 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace dsp = lustreopto::dsp;
+namespace dsp = orlumeopto::dsp;
 using dsp::Pair;
 
 TEST_CASE("DSP Pair: log10, 10^x and x^y match the maths library to 1e-13", "[pair]")

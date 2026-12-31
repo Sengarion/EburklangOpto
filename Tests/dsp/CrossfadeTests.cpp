@@ -25,8 +25,8 @@
 #include <algorithm>
 #include <cmath>
 
-namespace dsp = lustreopto::dsp;
-namespace tst = lustreopto::dsptest;
+namespace dsp = orlumeopto::dsp;
+namespace tst = orlumeopto::dsptest;
 
 TEST_CASE("DSP LinearCrossfade lengths: 20 ms and 10 ms at the processing rate", "[dsp]")
 {

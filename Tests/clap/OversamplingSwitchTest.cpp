@@ -50,7 +50,7 @@ struct Host
 const clap_host_latency_t hostLatency{[](const clap_host_t*) { ++hostState.latencyChanges; }};
 
 const clap_host_t host{
-    CLAP_VERSION_INIT, nullptr, "LustreOpto test", "", "", "1",
+    CLAP_VERSION_INIT, nullptr, "Orlume Opto test", "", "", "1",
     [](const clap_host_t*, const char* id) -> const void*
     { return std::strcmp(id, CLAP_EXT_LATENCY) == 0 ? &hostLatency : nullptr; },
     [](const clap_host_t*) { ++hostState.restartRequests; },

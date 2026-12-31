@@ -7,24 +7,24 @@
 #include "PluginProcessor.h"
 #include "dsp/VUMeterBallistics.h"
 
-#if LUSTREOPTO_UI_ASSETS
-    #include "LustreOptoUiAssets.h"
+#if ORLUMEOPTO_UI_ASSETS
+    #include "OrlumeOptoUiAssets.h"
 #endif
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-using lustreopto::ui::ChoiceRow;
-using lustreopto::ui::Knob;
-using lustreopto::ui::MenuButton;
-using lustreopto::ui::ParameterSlider;
-using lustreopto::ui::RotarySwitch;
-using lustreopto::ui::SettingsMenu;
-using lustreopto::ui::ToggleSwitch;
-using lustreopto::ui::UiImages;
-using lustreopto::ui::VuMeter;
-namespace params = lustreopto::params;
+using orlumeopto::ui::ChoiceRow;
+using orlumeopto::ui::Knob;
+using orlumeopto::ui::MenuButton;
+using orlumeopto::ui::ParameterSlider;
+using orlumeopto::ui::RotarySwitch;
+using orlumeopto::ui::SettingsMenu;
+using orlumeopto::ui::ToggleSwitch;
+using orlumeopto::ui::UiImages;
+using orlumeopto::ui::VuMeter;
+namespace params = orlumeopto::params;
 
 namespace
 {
@@ -111,7 +111,7 @@ int choiceCount(const juce::RangedAudioParameter& parameter)
     return 2;
 }
 
-/** Halves an ARGB image (2 x 2 box average of premultiplied pixels). From LustreTX. */
+/** Halves an ARGB image (2 x 2 box average of premultiplied pixels). From Orlume TX. */
 juce::Image halve(const juce::Image& source)
 {
     const int width = std::max(1, source.getWidth() / 2);
@@ -140,7 +140,7 @@ juce::Image halve(const juce::Image& source)
     return result;
 }
 
-/** Halves while the image is more than twice the target, then resamples once. From LustreTX. */
+/** Halves while the image is more than twice the target, then resamples once. From Orlume TX. */
 juce::Image resizedFor(juce::Image image, int width, int height)
 {
     image = image.convertedToFormat(juce::Image::ARGB);
@@ -174,16 +174,16 @@ float positionOf(const juce::RangedAudioParameter& parameter, float value)
 //==============================================================================
 UiImages::UiImages()
 {
-#if LUSTREOPTO_UI_ASSETS
-    for (int i = 0; i < LustreOptoUi::namedResourceListSize; ++i)
+#if ORLUMEOPTO_UI_ASSETS
+    for (int i = 0; i < OrlumeOptoUi::namedResourceListSize; ++i)
     {
         int size = 0;
 
         if (const auto* data =
-                LustreOptoUi::getNamedResource(LustreOptoUi::namedResourceList[i], size))
+                OrlumeOptoUi::getNamedResource(OrlumeOptoUi::namedResourceList[i], size))
             sources[juce::File::createFileWithoutCheckingPath(
-                        LustreOptoUi::getNamedResourceOriginalFilename(
-                            LustreOptoUi::namedResourceList[i]))
+                        OrlumeOptoUi::getNamedResourceOriginalFilename(
+                            OrlumeOptoUi::namedResourceList[i]))
                         .getFileNameWithoutExtension()] = {data, size};
     }
 #endif
@@ -266,7 +266,7 @@ size_t UiImages::cachedBytes() const
 }
 
 //==============================================================================
-lustreopto::ui::PanelLookAndFeel::PanelLookAndFeel()
+orlumeopto::ui::PanelLookAndFeel::PanelLookAndFeel()
 {
     setColour(juce::BubbleComponent::backgroundColourId, juce::Colour(0xff15181c));
     setColour(juce::BubbleComponent::outlineColourId, juce::Colour(0xff4a525c));
@@ -282,12 +282,12 @@ lustreopto::ui::PanelLookAndFeel::PanelLookAndFeel()
     setColour(juce::ComboBox::outlineColourId, menuOutline); // a TextButton's outline too
 }
 
-juce::Font lustreopto::ui::PanelLookAndFeel::getTextButtonFont(juce::TextButton&, int)
+juce::Font orlumeopto::ui::PanelLookAndFeel::getTextButtonFont(juce::TextButton&, int)
 {
     return panelFont(10.0f);
 }
 
-void lustreopto::ui::PanelLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y,
+void orlumeopto::ui::PanelLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y,
                                                         int width, int height, float position,
                                                         float startAngle, float endAngle,
                                                         juce::Slider& slider)
@@ -359,7 +359,7 @@ juce::TextLayout tooltipLayout(const juce::String& text)
 }
 } // namespace
 
-juce::Rectangle<int> lustreopto::ui::PanelLookAndFeel::getTooltipBounds(
+juce::Rectangle<int> orlumeopto::ui::PanelLookAndFeel::getTooltipBounds(
     const juce::String& text, juce::Point<int> screenPosition, juce::Rectangle<int> parentArea)
 {
     const auto layout = tooltipLayout(text);
@@ -378,7 +378,7 @@ juce::Rectangle<int> lustreopto::ui::PanelLookAndFeel::getTooltipBounds(
         .constrainedWithin(parentArea);
 }
 
-void lustreopto::ui::PanelLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text,
+void orlumeopto::ui::PanelLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text,
                                                    int width, int height)
 {
     const auto bounds = juce::Rectangle<int>(width, height).toFloat();
@@ -1060,7 +1060,7 @@ float knobSizeFor(float capRadius)
 } // namespace
 
 //==============================================================================
-void LustreOptoAudioProcessorEditor::NeedleMechanics::step(double target, double seconds,
+void OrlumeOptoAudioProcessorEditor::NeedleMechanics::step(double target, double seconds,
                                                            double omegaScale) noexcept
 {
     // The meter movement: the same 2nd-order system as dsp::VUMeterBallistics, stepped exactly
@@ -1084,7 +1084,7 @@ void LustreOptoAudioProcessorEditor::NeedleMechanics::step(double target, double
     }
 }
 
-LustreOptoAudioProcessorEditor::LustreOptoAudioProcessorEditor(LustreOptoAudioProcessor& owner)
+OrlumeOptoAudioProcessorEditor::OrlumeOptoAudioProcessorEditor(OrlumeOptoAudioProcessor& owner)
     : AudioProcessorEditor(owner), audioProcessor(owner), drawer(owner),
       settingsMenu(owner.getValueTreeState(), settingsButton)
 {
@@ -1148,24 +1148,24 @@ LustreOptoAudioProcessorEditor::LustreOptoAudioProcessorEditor(LustreOptoAudioPr
     addMouseListener(&settingsMenu, true); // a click elsewhere closes it
     updateUnits();
 
-    needle.zeta = lustreopto::dsp::vuDampingRatio(lustreopto::dsp::VUConstants::overshoot);
-    needle.omega = lustreopto::dsp::vuNaturalFrequency(
-        needle.zeta, lustreopto::dsp::VUConstants::riseFraction,
-        lustreopto::dsp::VUConstants::riseSeconds);
+    needle.zeta = orlumeopto::dsp::vuDampingRatio(orlumeopto::dsp::VUConstants::overshoot);
+    needle.omega = orlumeopto::dsp::vuNaturalFrequency(
+        needle.zeta, orlumeopto::dsp::VUConstants::riseFraction,
+        orlumeopto::dsp::VUConstants::riseSeconds);
 
     setSize(editorWidth, editorHeight);
     lastTick = juce::Time::getMillisecondCounterHiRes();
     startTimerHz(60);
 }
 
-LustreOptoAudioProcessorEditor::~LustreOptoAudioProcessorEditor()
+OrlumeOptoAudioProcessorEditor::~OrlumeOptoAudioProcessorEditor()
 {
     stopTimer();
     removeMouseListener(&settingsMenu);
     setLookAndFeel(nullptr);
 }
 
-Knob& LustreOptoAudioProcessorEditor::addKnob(const char* parameterID, float capRadius)
+Knob& OrlumeOptoAudioProcessorEditor::addKnob(const char* parameterID, float capRadius)
 {
     auto& state = audioProcessor.getValueTreeState();
     auto knob = std::make_unique<Knob>();
@@ -1183,7 +1183,7 @@ Knob& LustreOptoAudioProcessorEditor::addKnob(const char* parameterID, float cap
     return *knobs.back();
 }
 
-void LustreOptoAudioProcessorEditor::updateOversamplingStatus()
+void OrlumeOptoAudioProcessorEditor::updateOversamplingStatus()
 {
     juce::String next;
     if (audioProcessor.isOversamplingPending())
@@ -1198,7 +1198,7 @@ void LustreOptoAudioProcessorEditor::updateOversamplingStatus()
     }
 }
 
-void LustreOptoAudioProcessorEditor::updateUnits()
+void OrlumeOptoAudioProcessorEditor::updateUnits()
 {
     const auto units = audioProcessor.getUnits();
     const bool mono = audioProcessor.getMainBusNumInputChannels() == 1 ||
@@ -1209,7 +1209,7 @@ void LustreOptoAudioProcessorEditor::updateUnits()
                                     juce::String(units.second + 1));
 }
 
-void LustreOptoAudioProcessorEditor::updateTimingLock()
+void OrlumeOptoAudioProcessorEditor::updateTimingLock()
 {
     // FIXED and FIX./2A have their own times: Attack and Release do nothing there, so they lock
     // at FIX. In MANUAL and FIX./MAN. they set the manual timing and turn as usual.
@@ -1227,7 +1227,7 @@ void LustreOptoAudioProcessorEditor::updateTimingLock()
         }
 }
 
-void LustreOptoAudioProcessorEditor::resized()
+void OrlumeOptoAudioProcessorEditor::resized()
 {
     for (std::size_t i = 0; i < knobs.size(); ++i)
     {
@@ -1274,7 +1274,7 @@ void LustreOptoAudioProcessorEditor::resized()
     drawer.place(drawerLeft, drawerWidth, editorHeight);
 }
 
-void LustreOptoAudioProcessorEditor::paint(juce::Graphics& g)
+void OrlumeOptoAudioProcessorEditor::paint(juce::Graphics& g)
 {
     const float scale = physicalScale(g);
 
@@ -1291,7 +1291,7 @@ void LustreOptoAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawImage(panelCache, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
 }
 
-void LustreOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
+void OrlumeOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
 
@@ -1311,13 +1311,13 @@ void LustreOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
     g.fillRect(bounds);
 
     // Header.
-    print(g, "LUSTRE", {58.0f, 14.0f, 160.0f, 34.0f}, 27.0f, juce::Justification::centredLeft);
+    print(g, "ORLUME", {58.0f, 14.0f, 160.0f, 34.0f}, 27.0f, juce::Justification::centredLeft);
     print(g, "OPTO", {186.0f, 17.0f, 90.0f, 30.0f}, 20.0f, juce::Justification::centredLeft,
           inkSoft, false);
     print(g, juce::String::fromUTF8("OPTICAL COMPRESSOR  \xc2\xb7  VALVE AMPLIFIER  \xc2\xb7  "
                                     "TRANSFORMER BALANCED"),
           {262.0f, 19.0f, 420.0f, 24.0f}, 9.5f, juce::Justification::centredLeft, inkSoft);
-    print(g, "HOLTACKERS", {880.0f, 19.0f, 160.0f, 24.0f}, 10.0f,
+    print(g, "HOLTACKERS AUDIO", {880.0f, 19.0f, 160.0f, 24.0f}, 10.0f,
           juce::Justification::centredRight, inkSoft);
     // The version, from CMake's project(VERSION ...), the same one the hosts read.
     print(g, "v" + juce::String(JucePlugin_VersionString), {880.0f, 35.0f, 160.0f, 14.0f}, 8.0f,
@@ -1458,7 +1458,7 @@ void LustreOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
     g.drawLine(ruleLeft, 299.0f, ruleRight, 299.0f, 1.0f);
 }
 
-void LustreOptoAudioProcessorEditor::advanceMeter(double seconds)
+void OrlumeOptoAudioProcessorEditor::advanceMeter(double seconds)
 {
     const auto& readings = audioProcessor.getMeterReadings();
     const int mode = meterSwitch->getIndex();
@@ -1477,7 +1477,7 @@ void LustreOptoAudioProcessorEditor::advanceMeter(double seconds)
             mode == static_cast<int>(params::Meter::Input) ? readings.inputDbfs : readings.outputDbfs;
         const double dbfs = std::max(source[0].load(std::memory_order_acquire),
                                      source[1].load(std::memory_order_acquire));
-        target = std::pow(10.0, (dbfs - lustreopto::dsp::VUConstants::referenceDbfs) / 20.0);
+        target = std::pow(10.0, (dbfs - orlumeopto::dsp::VUConstants::referenceDbfs) / 20.0);
         omegaScale = 4.0;
     }
 
@@ -1488,7 +1488,7 @@ void LustreOptoAudioProcessorEditor::advanceMeter(double seconds)
     vu.setDeflection(needle.position);
 }
 
-void LustreOptoAudioProcessorEditor::timerCallback()
+void OrlumeOptoAudioProcessorEditor::timerCallback()
 {
     const double now = juce::Time::getMillisecondCounterHiRes();
     updateOversamplingStatus();

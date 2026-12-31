@@ -7,7 +7,7 @@
 // taken at the circuit's output, before Mix, Output Trim and Level Match. So the added signal
 // carries the plugin's harmonics, nothing leaks into it at low level, only the drive moves it, and
 // the audio doesn't change when it is measured. The history holds the gain reduction the meter
-// shows, per channel, every 5 ms. Tests (a)-(f) follow LustreTX's Harmonics-drawer fix notes.
+// shows, per channel, every 5 ms. Tests (a)-(f) follow Orlume TX's Harmonics-drawer fix notes.
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -26,15 +26,15 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace params = lustreopto::params;
+namespace params = orlumeopto::params;
 
 namespace
 {
 constexpr double fs = 48000.0;
 constexpr int blockSize = 512;
-using View = LustreOptoAudioProcessor::DrawerView;
+using View = OrlumeOptoAudioProcessor::DrawerView;
 
-void set(LustreOptoAudioProcessor& processor, const char* id, float value)
+void set(OrlumeOptoAudioProcessor& processor, const char* id, float value)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     REQUIRE(p != nullptr);
@@ -43,7 +43,7 @@ void set(LustreOptoAudioProcessor& processor, const char* id, float value)
 
 /** A processor with the given main layout and settings, prepared at `rate` (settings before
     prepareToPlay, so nothing ramps). */
-std::unique_ptr<LustreOptoAudioProcessor>
+std::unique_ptr<OrlumeOptoAudioProcessor>
 makeProcessor(double rate, const std::vector<std::pair<const char*, float>>& settings,
               bool mono = false)
 {
@@ -67,7 +67,7 @@ makeProcessor(double rate, const std::vector<std::pair<const char*, float>>& set
 
 /** `seconds` of source(n, channel) through the processor, from sample `start`; returns the output
     summed to mono (the scope's own mono sum), one value per sample. */
-std::vector<float> run(LustreOptoAudioProcessor& processor, double rate, double seconds,
+std::vector<float> run(OrlumeOptoAudioProcessor& processor, double rate, double seconds,
                        const std::function<double(long, int)>& source, long start = 0,
                        bool bypassed = false)
 {
@@ -159,7 +159,7 @@ struct Scope
     }
 };
 
-Scope latest(const LustreOptoAudioProcessor& processor, int n)
+Scope latest(const OrlumeOptoAudioProcessor& processor, int n)
 {
     Scope s{std::vector<float>(static_cast<std::size_t>(n)),
             std::vector<float>(static_cast<std::size_t>(n))};
@@ -366,7 +366,7 @@ TEST_CASE("Gain reduction history: the meter's GR per channel, every 5 ms")
     const long samples = std::lround(2.0 * fs / blockSize) * blockSize;
     CHECK(history.getWritten() == samples / 240);
 
-    lustreopto::dsp::GainReductionHistory::Entry entry;
+    orlumeopto::dsp::GainReductionHistory::Entry entry;
     REQUIRE(history.readLatest(&entry, 1) == 1);
     const double meter = processor.getGainReductionDb();
     INFO("history " << entry.grDb[0] << " dB, meter " << meter << " dB");

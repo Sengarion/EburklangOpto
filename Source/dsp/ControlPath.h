@@ -14,7 +14,7 @@
 //
 // Settled by the fits: feed-forward detection (both the static
 // curve and the dynamics fit better than feedback); timing in the GR (dB) domain; the knob times,
-// the opto cell and the detector band are fitted to the dataset (tools/fit, lustreopto-fit).
+// the opto cell and the detector band are fitted to the dataset (tools/fit, orlumeopto-fit).
 
 #include "Calibration.h"
 #include "DSPCommon.h"
@@ -27,7 +27,7 @@
 #include <cmath>
 #include <numbers>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 /** Timing switch. Same order as params::Timing. */
 enum class TimingMode
@@ -146,7 +146,7 @@ inline double timeConstantForMarking(const std::array<double, 3>& atPositions, d
 }
 
 /** The two-stage opto release of FIX./2A. Not part of the CL 1B: a photocell with traps, whose shape
-    comes from photoconductor theory and whose numbers are fitted (lustreopto-fit, "opto2a") to
+    comes from photoconductor theory and whose numbers are fitted (orlumeopto-fit, "opto2a") to
     recordings of a hardware leveling amplifier with a T4 cell (LA-2A), inside this control path.
     The names of the parts describe the equations; nobody measured them in a cell. */
 struct TwoStageOptoParams
@@ -175,7 +175,7 @@ struct TwoStageOptoParams
     double loopGain = 3.65744;
 };
 
-/** The parts of the model lustreopto-fit adjusts. Defaults are the frozen values. */
+/** The parts of the model orlumeopto-fit adjusts. Defaults are the frozen values. */
 struct ModelParams
 {
     std::array<double, 3> attackSeconds = TimingFit::attackSeconds;
@@ -219,7 +219,7 @@ struct ModelParams
     double releaseOffsetVolts = 0.0;
 };
 
-/** The Network topology's fit (lustreopto-fit --topology net). Not the
+/** The Network topology's fit (orlumeopto-fit --topology net). Not the
     shipped model: on the held-out recordings it scores 0.9265 dB against the feed-forward fit's
     0.8183 dB, so the plugin keeps the feed-forward topology. Kept so the circuit model can be
     evaluated and refitted. datasetDbuAtZeroDbfs is this fit's reading of the dataset's level. */
@@ -1634,4 +1634,4 @@ private:
                                                   NetworkConstants::gainPotOhms};
     std::array<double, maxChannels> networkGrDb{0.0, 0.0};
 };
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

@@ -15,7 +15,7 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace dsp = lustreopto::dsp;
+namespace dsp = orlumeopto::dsp;
 
 TEST_CASE("Threshold is the level with exactly 1 dB of GR, for every ratio and knee",
           "[gaincomputer]")

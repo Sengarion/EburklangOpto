@@ -11,7 +11,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 
-namespace lustreopto
+namespace orlumeopto
 {
 /** The taps of `stages` cascaded 2x stages. The first, next to the audio band, is the steepest. */
 inline std::vector<dsp::HalfBandTaps> makeOversamplingTaps(int stages)
@@ -36,4 +36,4 @@ inline std::vector<dsp::HalfBandTaps> makeOversamplingTaps(int stages)
 
     return all;
 }
-} // namespace lustreopto
+} // namespace orlumeopto

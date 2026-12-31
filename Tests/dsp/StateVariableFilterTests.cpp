@@ -43,8 +43,8 @@
 #include <cstddef>
 #include <vector>
 
-namespace dsp = lustreopto::dsp;
-namespace tst = lustreopto::dsptest;
+namespace dsp = orlumeopto::dsp;
+namespace tst = orlumeopto::dsptest;
 
 namespace
 {

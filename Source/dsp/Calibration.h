@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace lustreopto::dsp
+namespace orlumeopto::dsp
 {
 /** Level reference: 0 VU = +4 dBu = -18 dBFS, so 0 dBFS = +22 dBu. Everything that
     talks in dBu (threshold, the spec-sheet THD targets) goes through these. The dataset's own
@@ -63,4 +63,4 @@ inline double logKnobPosition(double minValue, double maxValue, double value) no
     const double v = std::clamp(value, minValue, maxValue);
     return std::log(v / minValue) / std::log(maxValue / minValue);
 }
-} // namespace lustreopto::dsp
+} // namespace orlumeopto::dsp

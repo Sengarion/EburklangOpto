@@ -17,8 +17,8 @@ JUCE_END_IGNORE_WARNINGS_GCC_LIKE
 
 namespace
 {
-namespace params = lustreopto::params;
-namespace dsp = lustreopto::dsp;
+namespace params = orlumeopto::params;
+namespace dsp = orlumeopto::dsp;
 using FVO = juce::FloatVectorOperations;
 
 int choiceIndex(const std::atomic<float>* param, int numChoices) noexcept
@@ -80,18 +80,18 @@ static_assert(static_cast<int>(params::StereoMode::MidSide) ==
               static_cast<int>(dsp::StereoMode::MidSide));
 static_assert(static_cast<int>(params::StereoMode::Mono) == static_cast<int>(dsp::StereoMode::Mono));
 static_assert(static_cast<int>(params::Oversampling::x8) + 1 ==
-              LustreOptoAudioProcessor::numPipelines);
+              OrlumeOptoAudioProcessor::numPipelines);
 
 /** The state's root attributes for the two units. Part of the session format: never change. */
 constexpr std::array<const char*, 2> unitAttributes{"unitA", "unitB"};
 } // namespace
 
-LustreOptoAudioProcessor::LustreOptoAudioProcessor()
+OrlumeOptoAudioProcessor::OrlumeOptoAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)
                          .withInput("Sidechain", juce::AudioChannelSet::stereo(), false)),
-      apvts(*this, nullptr, stateType, lustreopto::params::createParameterLayout())
+      apvts(*this, nullptr, stateType, orlumeopto::params::createParameterLayout())
 {
     inputDriveParam = apvts.getRawParameterValue(params::inputDrive);
     thresholdParam = apvts.getRawParameterValue(params::threshold);
@@ -114,24 +114,24 @@ LustreOptoAudioProcessor::LustreOptoAudioProcessor()
     startTimerHz(ticksPerSecond);
 }
 
-LustreOptoAudioProcessor::~LustreOptoAudioProcessor()
+OrlumeOptoAudioProcessor::~OrlumeOptoAudioProcessor()
 {
     stopTimer();
     UnitPool::get().release(getUnits());
 }
 
-lustreopto::dsp::UnitPair LustreOptoAudioProcessor::getUnits() const noexcept
+orlumeopto::dsp::UnitPair OrlumeOptoAudioProcessor::getUnits() const noexcept
 {
     const int packed = unitPair.load();
     return {packed & 0xff, packed >> 8};
 }
 
-void LustreOptoAudioProcessor::setUnits(dsp::UnitPair pair) noexcept
+void OrlumeOptoAudioProcessor::setUnits(dsp::UnitPair pair) noexcept
 {
     unitPair.store(pair.first | (pair.second << 8));
 }
 
-void LustreOptoAudioProcessor::redrawUnits()
+void OrlumeOptoAudioProcessor::redrawUnits()
 {
     // Drawn before the old pair goes back, so it can't come up again while others are free.
     const auto old = getUnits();
@@ -140,12 +140,12 @@ void LustreOptoAudioProcessor::redrawUnits()
     updateHostDisplay(juce::AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 
-const juce::String LustreOptoAudioProcessor::getName() const
+const juce::String OrlumeOptoAudioProcessor::getName() const
 {
     return JucePlugin_Name;
 }
 
-int LustreOptoAudioProcessor::effectivePipeline(double sampleRate, int choice) noexcept
+int OrlumeOptoAudioProcessor::effectivePipeline(double sampleRate, int choice) noexcept
 {
     int index = std::clamp(choice, 0, numPipelines - 1);
 
@@ -157,14 +157,14 @@ int LustreOptoAudioProcessor::effectivePipeline(double sampleRate, int choice) n
     return index;
 }
 
-bool LustreOptoAudioProcessor::isOversamplingPending() const noexcept
+bool OrlumeOptoAudioProcessor::isOversamplingPending() const noexcept
 {
     const double rate = preparedSampleRate.load();
     return rate > 0.0 &&
            effectivePipeline(rate, choiceIndex(oversamplingParam, numPipelines)) != getActivePipeline();
 }
 
-void LustreOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
+void OrlumeOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
 {
     int latency = 0;
     {
@@ -191,7 +191,7 @@ void LustreOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlock
 
             p.built = true;
             p.factorLog2 = index;
-            const auto taps = lustreopto::makeOversamplingTaps(index);
+            const auto taps = orlumeopto::makeOversamplingTaps(index);
 
             for (auto* oversampler : {&p.main, &p.key, &p.analysis})
                 oversampler->prepare(taps, maxChunkSize);
@@ -247,12 +247,12 @@ void LustreOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlock
     preparedSampleRate.store(sampleRate);
 }
 
-void LustreOptoAudioProcessor::releaseResources()
+void OrlumeOptoAudioProcessor::releaseResources()
 {
     preparedSampleRate.store(0.0);
 }
 
-void LustreOptoAudioProcessor::reset()
+void OrlumeOptoAudioProcessor::reset()
 {
     // CLAP hosts call this on the audio thread, so it never waits. If the message thread has the
     // engine, the next block resets before it processes.
@@ -264,7 +264,7 @@ void LustreOptoAudioProcessor::reset()
         resetPending.store(true);
 }
 
-void LustreOptoAudioProcessor::resetState() noexcept
+void OrlumeOptoAudioProcessor::resetState() noexcept
 {
     auto& pipeline = active();
 
@@ -298,7 +298,7 @@ void LustreOptoAudioProcessor::resetState() noexcept
     meters.clear();
 }
 
-void LustreOptoAudioProcessor::commitOversampling() noexcept
+void OrlumeOptoAudioProcessor::commitOversampling() noexcept
 {
     const int target =
         effectivePipeline(pipelineRate, choiceIndex(oversamplingParam, numPipelines));
@@ -327,7 +327,7 @@ void LustreOptoAudioProcessor::commitOversampling() noexcept
     latencyToReport.store(to.latency);
 }
 
-bool LustreOptoAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+bool OrlumeOptoAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
     const auto mainOut = layouts.getMainOutputChannelSet();
 
@@ -350,12 +350,12 @@ bool LustreOptoAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts
     return true;
 }
 
-void LustreOptoAudioProcessor::timerCallback()
+void OrlumeOptoAudioProcessor::timerCallback()
 {
     updateFromMessageThread();
 }
 
-int LustreOptoAudioProcessor::idleTicksToCommit() const noexcept
+int OrlumeOptoAudioProcessor::idleTicksToCommit() const noexcept
 {
     if (!lastBlockPlaying.load())
         return 2;
@@ -363,7 +363,7 @@ int LustreOptoAudioProcessor::idleTicksToCommit() const noexcept
     return static_cast<int>(std::ceil((1.0 + 2.0 * longestBlockSeconds.load()) * ticksPerSecond));
 }
 
-void LustreOptoAudioProcessor::updateFromMessageThread()
+void OrlumeOptoAudioProcessor::updateFromMessageThread()
 {
     // A host that stopped calling process (stopped transport, FX idle) isn't processing audio:
     // commit here. The try-lock keeps a process call that starts meanwhile out, and that call
@@ -405,7 +405,7 @@ void LustreOptoAudioProcessor::updateFromMessageThread()
 }
 
 //==============================================================================
-void LustreOptoAudioProcessor::updateParameters() noexcept
+void OrlumeOptoAudioProcessor::updateParameters() noexcept
 {
     dsp::ControlSettings settings;
     settings.thresholdDbfs = dsp::dbuToDbfs(value(thresholdParam));
@@ -445,7 +445,7 @@ void LustreOptoAudioProcessor::updateParameters() noexcept
         choiceIndex(levelMatchParam, 2) == static_cast<int>(params::LevelMatch::On) ? 1.0 : 0.0);
 }
 
-void LustreOptoAudioProcessor::setAnalysis(bool on) noexcept
+void OrlumeOptoAudioProcessor::setAnalysis(bool on) noexcept
 {
     if (on)
     {
@@ -457,18 +457,18 @@ void LustreOptoAudioProcessor::setAnalysis(bool on) noexcept
     analysing = on;
 }
 
-void LustreOptoAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void OrlumeOptoAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     process(buffer, false);
 }
 
-void LustreOptoAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer,
+void OrlumeOptoAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer,
                                                     juce::MidiBuffer&)
 {
     process(buffer, true);
 }
 
-void LustreOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool bypassed)
+void OrlumeOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool bypassed)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -576,9 +576,9 @@ void LustreOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool by
     publishMeters(numMain);
 }
 
-void LustreOptoAudioProcessor::publishMeters(int numMain) noexcept
+void OrlumeOptoAudioProcessor::publishMeters(int numMain) noexcept
 {
-    for (int ch = 0; ch < lustreopto::dsp::VUMeterReadings::numChannels; ++ch)
+    for (int ch = 0; ch < orlumeopto::dsp::VUMeterReadings::numChannels; ++ch)
     {
         // A mono bus shows its one channel on both sides.
         const auto source = static_cast<std::size_t>(std::min(ch, numMain - 1));
@@ -592,7 +592,7 @@ void LustreOptoAudioProcessor::publishMeters(int numMain) noexcept
     }
 }
 
-void LustreOptoAudioProcessor::processChunk(float* const* main, int numMain,
+void OrlumeOptoAudioProcessor::processChunk(float* const* main, int numMain,
                                             const float* const* sidechain, int numSidechain,
                                             int numSamples) noexcept
 {
@@ -786,7 +786,7 @@ void LustreOptoAudioProcessor::processChunk(float* const* main, int numMain,
         outputVu[static_cast<std::size_t>(ch)].process(main[ch], numSamples);
 }
 
-void LustreOptoAudioProcessor::processPipeline(int numMain, int numKey, int numSamples) noexcept
+void OrlumeOptoAudioProcessor::processPipeline(int numMain, int numKey, int numSamples) noexcept
 {
     auto& pipeline = active();
     const int factor = 1 << pipeline.factorLog2;
@@ -938,12 +938,12 @@ void LustreOptoAudioProcessor::processPipeline(int numMain, int numKey, int numS
     }
 }
 
-juce::AudioProcessorEditor* LustreOptoAudioProcessor::createEditor()
+juce::AudioProcessorEditor* OrlumeOptoAudioProcessor::createEditor()
 {
-    return new LustreOptoAudioProcessorEditor(*this);
+    return new OrlumeOptoAudioProcessorEditor(*this);
 }
 
-void LustreOptoAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
+void OrlumeOptoAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     if (const auto xml = apvts.copyState().createXml())
     {
@@ -955,12 +955,12 @@ void LustreOptoAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     }
 }
 
-void LustreOptoAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
+void OrlumeOptoAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
     restoreState(data, sizeInBytes);
 }
 
-bool LustreOptoAudioProcessor::restoreState(const void* data, int sizeInBytes)
+bool OrlumeOptoAudioProcessor::restoreState(const void* data, int sizeInBytes)
 {
     // JUCE stores the XML length in the second word and will parse a shorter prefix
     // if the stream ends early. Reject that case even if the prefix looks complete.
@@ -994,5 +994,5 @@ bool LustreOptoAudioProcessor::restoreState(const void* data, int sizeInBytes)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new LustreOptoAudioProcessor();
+    return new OrlumeOptoAudioProcessor();
 }
