@@ -1,0 +1,42 @@
+# Attaches the packages of a tested commit to the draft release of a version, and lists their checksums. Started by
+# hand, after build.yml, linux-arm.yml and windows-arm.yml have all passed for that commit. It never publishes.
+name: Attach packages to a draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version of the draft, such as 0.2.4", required: true }
+      commit: { description: "Full hash of the tested commit", required: true }
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach:
+    name: Attach
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - name: Collect, check and attach
+        run: |
+          set -euo pipefail
+          mkdir files
+          for workflow in build.yml linux-arm.yml windows-arm.yml; do
+            run=$(gh run list --workflow "$workflow" --commit "$COMMIT" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            [ -n "$run" ] || { echo "$workflow has not passed for $COMMIT"; exit 1; }
+            gh run download "$run" --pattern 'OrlumeOpto-*' --dir "in/$workflow"
+          done
+          find in -type f -name "OrlumeOpto-$VERSION-*" -exec cp {} files/ \;
+          cd files
+          for sum in *.sha256; do sha256sum -c "$sum"; done
+          packages=(OrlumeOpto-"$VERSION"-*.zip OrlumeOpto-"$VERSION"-*.tar.gz)
+          [ ${#packages[@]} = 5 ] || { echo "expected 5 packages, found ${#packages[@]}"; exit 1; }
+          [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = true ] || { echo "v$VERSION is not a draft"; exit 1; }
+          gh release upload "v$VERSION" "${packages[@]}"
+          sha256sum "${packages[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
