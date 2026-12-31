@@ -31,11 +31,11 @@ Everything from the input transformer to the output transformer, including the d
 | Part | Basis |
 |---|---|
 | Threshold curve and ratio | Fitted to recordings of a real unit ([credits](../CREDITS.md)) |
-| Manual attack and release | Fitted to the same recordings; 0.82 dB RMS error in the gain reduction on passages kept out of the fit |
-| Fixed timing | The published times |
+| Manual attack and release | Fitted to the same recordings; 0.82 dB RMS error in the gain reduction on passages kept out of the fit ([details](VALIDATION.md)) |
+| Fixed timing, Fix/Man | The published times and the manual's description; not compared with hardware |
 | Frequency response | Published figures, with the top end fitted to the recorded sweeps |
 | Harmonic distortion | Circuit models, calibrated to the published limits |
-| Fix/2A's two-stage release | A photocell model fitted to recordings of a classic opto leveller (LA-2A), another unit than the rest is fitted to |
+| Fix/2A's two-stage release | A photocell model fitted to recordings of a classic opto leveller (LA-2A), another unit than the rest is fitted to; 0.89 dB RMS error on passages kept out of the fit ([details](VALIDATION.md)) |
 | The 25 units | Designed, plausible component spreads; not measurements of 25 real units |
 
 The CL 1B recordings cover one unit, in Manual timing with Gain at 0 dB.

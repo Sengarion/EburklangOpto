@@ -30,4 +30,5 @@ Four of the dataset's 16 files are needed, the last two only for Fix/2A. The oth
 2. Compare them with the checksums: `shasum -a 256 data/raw/*.pickle`
 3. **Never open them with `pickle.load`:** a pickle can run code. Screen them with `tools/dataset/inspect_pickle.py`, then convert
    them with `tools/dataset/convert.py` into `data/converted/`, which all other tools read.
-   For the LA-2A, use another output folder and add `la2a` at the end; `lustreopto-fit <that folder> opto2a` reads it.
+   For the LA-2A, use another output folder and add `la2a` at the end; `lustreopto-fit <that folder> opto2a frozen tools/fit/opto2a_frozen.txt` reads it
+   ([VALIDATION.md](VALIDATION.md)).

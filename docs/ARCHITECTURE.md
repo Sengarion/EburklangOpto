@@ -66,6 +66,8 @@ reduction.
   (`TwoStageOpto`), fitted to another unit, which does remember.
 - **Fix/2A's photocell runs at 44.1 to 88.2 kHz** at any oversampling, and only while that mode is on. It is the costliest part of the
   control path and answers in milliseconds. Switching to the mode starts it as if the current gain reduction had been held for long.
+- **A change of Timing starts from what is heard.** `TimingModeFade` mixes the modes by weight, so a change in the middle of another
+  goes on from the present mixture. A pipeline that takes over after an oversampling change copies the fade too.
 - **Drive doesn't change the compression.** The detector compensates for it.
 - **The transformers' top end is left out without oversampling** at 44.1 and 48 kHz: the pole lies above what the rate can represent.
 
@@ -98,14 +100,16 @@ build/lustreopto-fit data/converted eval --split test --seconds 61
 The shipped model scores 0.8183 dB.
 
 Fix/2A's photocell is fitted to the LA-2A recordings of the same dataset. Only the release is wanted from them, so the threshold per
-dial position and the ratio and knee per mode are matched first, and the fit leaves dial positions 3, 6 and 9 out:
+dial position and the ratio and knee per mode are matched first, and the fit leaves dial positions 3, 6 and 9 out. Two evaluations:
 
 ```bash
-build/lustreopto-fit <LA-2A data> opto2a eval
+build/lustreopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt   # independent: every number from the training part
+build/lustreopto-fit <LA-2A data> opto2a matched                              # threshold, ratio and knee matched to what is scored
 ```
 
-It scores 0.48 dB at those positions, and 0.40 dB in the moments after the level drops. Don't fit to the test part (add `10 test` to
-score it).
+Frozen, the test part scores 0.885 dB, and 0.718 dB in the moments after the level drops. Always say which of the two a figure is.
+[VALIDATION.md](VALIDATION.md) has the method, the results, the known differences and the limits. After a change of the photocell, write
+the frozen numbers again (`opto2a freeze`). Never fit to the test part; the tool refuses it.
 
 The original recordings are Python pickles, which can run code when loaded: use only
 `tools/dataset/convert.py`, which refuses everything but plain arrays.

@@ -58,7 +58,8 @@ elsewhere until you allow it in System Settings > Privacy & Security.
 
 ## How it works
 
-See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for the model, what is fitted to data and what isn't. If you want
+See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for the model, what is fitted to data and what isn't, and
+[docs/VALIDATION.md](docs/VALIDATION.md) for how accurate it is and how that was measured. If you want
 to change the code, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the rules it follows, and why.
 
 ## Licence and credits

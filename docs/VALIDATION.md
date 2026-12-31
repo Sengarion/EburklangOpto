@@ -1,0 +1,152 @@
+# How the accuracy figures are made
+
+The model is compared with recordings of two real units. This page says which figures are strictly independent, which are not, and
+what none of them can tell.
+
+## Two kinds of evaluation
+
+- **Frozen.** Every number was found on the training recordings before the test recordings were scored. Nothing is adjusted. This is
+  the independent result.
+- **Matched static characteristics.** The threshold, ratio and knee are adjusted to the very recordings that are scored. The error that
+  is left is mostly timing. It answers "is the release right?", but it is too favourable as an overall accuracy.
+
+## Results
+
+Gain-reduction error over 10 ms frames, on the test recordings.
+
+| | Evaluation | All moments, RMS | After level drops, RMS |
+|---|---|---|---|
+| CL 1B, Manual timing (108 settings) | Frozen | **0.818 dB** | |
+| Fix/2A against the LA-2A (16 settings) | Frozen | **0.885 dB** | **0.718 dB** |
+| Fix/2A against the LA-2A (16 settings) | Matched | 0.677 dB | 0.537 dB |
+
+"After level drops" are frames at least 10 dB quieter than the loudest of the half second before.
+
+Fix/2A before and after its release was fitted (the 0.2.x downloads up to 0.2.2 have the old one):
+
+| Release | Matched: all / after drops | Frozen: all / after drops |
+|---|---|---|
+| Old, designed from published figures | 0.861 / 0.912 dB | 1.102 / 1.074 dB |
+| New, fitted photocell | 0.677 / 0.537 dB | 0.885 / 0.718 dB |
+
+The matched figures were first published as 0.86 to 0.68 dB and 0.93 to 0.54 dB, without the word "matched". The first "after drops"
+figure came from an earlier script; 0.912 dB is the present tool's.
+
+### Fix/2A, frozen, in detail
+
+79,108 frames; error = plugin minus hardware, in output level. A negative mean says the plugin holds slightly too much gain reduction.
+
+| | Frames | RMS | Mean | Median | 95 % | Largest |
+|---|---|---|---|---|---|---|
+| All | 79,108 | 0.885 | -0.426 | 0.399 | 1.726 | 9.97 |
+| After drops | 31,611 | 0.718 | -0.285 | 0.245 | 1.451 | 7.60 |
+| Compress | 39,561 | 0.814 | -0.390 | 0.377 | 1.618 | 9.28 |
+| Limit | 39,547 | 0.950 | -0.462 | 0.427 | 1.833 | 9.97 |
+| Peak Reduction 3 | 10,054 | 0.377 | +0.035 | 0.088 | 0.925 | 2.25 |
+| Peak Reduction 4 | 9,998 | 0.501 | -0.200 | 0.201 | 1.172 | 2.33 |
+| Peak Reduction 5 | 9,937 | 0.621 | -0.338 | 0.341 | 1.272 | 2.94 |
+| Peak Reduction 6 | 9,911 | 0.726 | -0.438 | 0.427 | 1.462 | 3.53 |
+| Peak Reduction 7 | 9,852 | 0.799 | -0.483 | 0.504 | 1.570 | 5.18 |
+| Peak Reduction 8 | 9,829 | 0.880 | -0.530 | 0.566 | 1.694 | 7.16 |
+| Peak Reduction 9 | 9,781 | 1.149 | -0.650 | 0.664 | 2.238 | 9.47 |
+| Peak Reduction 10 | 9,746 | 1.505 | -0.822 | 0.742 | 3.136 | 9.97 |
+| 0 to 50 ms after a drop | 10,063 | 0.613 | -0.321 | 0.312 | 1.224 | 4.22 |
+| 50 to 100 ms | 7,151 | 0.609 | -0.209 | 0.218 | 1.288 | 6.28 |
+| 100 to 200 ms | 9,131 | 0.899 | -0.333 | 0.225 | 1.679 | 7.60 |
+| 200 to 500 ms | 5,266 | 0.684 | -0.234 | 0.196 | 1.527 | 4.02 |
+
+Median and 95 % are of the error's size. The tool also prints groups by depth of gain reduction, and where the largest errors are.
+Those are sudden level jumps at Peak Reduction 10 in Limit: the plugin's fast branch has caught the peak while the hardware is still
+building up its gain reduction. The fast branch is a choice of this mode, not a model of the LA-2A.
+
+## Which recordings are used for what
+
+| | Training | Test |
+|---|---|---|
+| CL 1B | First 134.4 s of every recording: all fitting | Last 60.8 s: scoring only |
+| LA-2A, Peak Reduction 4, 5, 7, 8, 10 | 50 to 108 s: the photocell, thresholds, ratio and knee | Scoring only |
+| LA-2A, Peak Reduction 3, 6, 9 | Held out of the photocell's fit; only their thresholds are set, for the frozen evaluation | Scoring only |
+
+- The CL 1B score takes the unit's gain without compression from the scored recordings, one number per ratio. With the training
+  recordings' numbers it is 0.8181 dB instead of 0.8183 dB.
+- The LA-2A's test recordings were scored, matched, when the new release was finished. No choice was based on that. The frozen
+  evaluation was written later; its numbers come from the training recordings only.
+- Training and test are parts of the same programme, through the same units on the same day. "Independent" means unseen, not a
+  different unit or a different laboratory.
+
+## The frozen numbers
+
+[`tools/fit/opto2a_frozen.txt`](../tools/fit/opto2a_frozen.txt) holds every number of the frozen Fix/2A evaluation, with the dataset's
+version, the file's checksum, the recordings used, the method and the plugin version. The tool refuses the file if a number is missing or
+unknown, or if its photocell isn't the shipped one. The frozen evaluation is in a file without any search
+(`tools/fit/OptoReleaseScore.h`), and a test builds it without the search code, so it can't match anything by accident.
+
+A group without observations is printed as `N/A (0 observations)` and left out of every total; it never counts as an error of zero.
+
+## How certain the figures are
+
+The 95 % interval of the Fix/2A error is 0.76 to 0.99 dB frozen and 0.62 to 0.73 dB matched. It comes from drawing 2-second pieces of
+the programme again and again, all settings together. It covers the choice of programme, and nothing else. In particular it does **not**
+cover:
+
+- **Other units.** One CL 1B and one LA-2A were recorded. Two units of the same type can differ by more than these errors.
+- **Slow recovery.** The recordings hold about 2 s of undisturbed release at most. What the photocell does after that follows from its
+  equations, not from measurements.
+- **Fixed and Fix/Man.** No usable measurements of these modes were found (searched December 2026). They follow the published times and
+  are **specification-based**.
+- **The 25 units.** Designed spreads of component values, not measurements.
+
+## Known differences on bass, and what was tried
+
+Mean harmonics between 30 and 130 Hz on the training recordings' loud sweep, in %:
+
+| Attack / Release | Third: hardware | Third: plugin | Second: hardware | Second: plugin |
+|---|---|---|---|---|
+| Fastest / fastest | 4.54 | 3.91 | 1.18 | 1.22 |
+| Fastest / middle | 0.48 | 0.48 | 1.20 | 0.95 |
+| Middle / fastest | 4.39 | 3.28 | 0.71 | 0.79 |
+| Middle / middle | 0.55 | 0.36 | 1.22 | 0.47 |
+| Middle / slowest | 0.14 | 0.02 | 0.16 | 0.13 |
+
+With the slowest Release the hardware makes only 0.14 to 0.16 % on the same signal. So the missing harmonics come from the gain moving
+within each cycle, not from tubes or transformers, and adding harmonics there would be wrong.
+
+No single constant closes the gaps. Each was changed by about 20 %:
+
+- A shorter opto release gives the missing third harmonic (3.92 %), but overshoots at the fastest Attack (4.84 %).
+- A stronger difference between the detector's half cycles gives more second harmonic at the middle settings (0.76 %), but twice too much
+  at the fastest (2.31 and 1.47 %).
+- Faster Attack at the middle setting gives a little more of both (3.53 and 0.53 %), and worse onsets.
+
+Two additions to the model were fitted again on a third of the training recordings, and compared with a new fit of the present model:
+
+| | Present model, fitted again | Attack slows down for large jumps | Attack differs per half cycle |
+|---|---|---|---|
+| Combined training error | 1.378 | 1.309 | 1.377 |
+| Onsets, first 30 ms (all training recordings) | 2.22 dB | 2.02 dB | 2.23 dB |
+| Third harmonic, middle / fastest | 3.02 % | 2.68 % | 3.10 % |
+| Second harmonic, middle / middle | 0.33 % | 0.34 % | 0.35 % |
+
+The first improves the onsets, and moves the third harmonic further from the hardware. The second changes next to nothing. Both
+together (1.332) are no better than the first alone. Nothing was adopted.
+
+## Numerical accuracy of the photocell
+
+`Tests/dsp/PhotocellReferenceTests.cpp` solves the same equations with a fourth-order Runge-Kutta method and an exact inversion. The
+plugin stays within 0.07 dB of that, at the moment of an onset, and within 0.01 dB RMS, at 44.1 to 88.2 kHz.
+
+## Repeating it
+
+The recordings aren't in this repository: see [DATASET_SOURCE.md](DATASET_SOURCE.md).
+
+```bash
+build/lustreopto-fit data/converted eval --split test --seconds 61
+build/lustreopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt
+build/lustreopto-fit <LA-2A data> opto2a matched test
+```
+
+The numbers of the frozen evaluation are made again with:
+
+```bash
+build/lustreopto-fit <LA-2A data> opto2a freeze <new manifest> "<version>"
+```
