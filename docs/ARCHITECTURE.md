@@ -1,7 +1,7 @@
 # Architecture and rules
 
 For anyone who reads or changes the code. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) describes the model itself, and the
-[wiki](https://github.com/Sengarion/LustreOpto/wiki) has the equations and constants.
+[wiki](https://github.com/Sengarion/OrlumeOpto/wiki) has the equations and constants.
 
 ## Layout
 
@@ -89,12 +89,12 @@ report no failures or warnings.
 
 ## Fitting
 
-The fitted constants come from `lustreopto-fit` (dynamics) and `tools/dataset/fit_static.py` (threshold curve), run on public recordings
+The fitted constants come from `orlumeopto-fit` (dynamics) and `tools/dataset/fit_static.py` (threshold curve), run on public recordings
 that aren't in this repository; [DATASET_SOURCE.md](DATASET_SOURCE.md) says where to get them. Change these constants only by fitting
 again, and compare the error on the test part:
 
 ```bash
-build/lustreopto-fit data/converted eval --split test --seconds 61
+build/orlumeopto-fit data/converted eval --split test --seconds 61
 ```
 
 The shipped model scores 0.8183 dB.
@@ -103,8 +103,8 @@ Fix/2A's photocell is fitted to the LA-2A recordings of the same dataset. Only t
 dial position and the ratio and knee per mode are matched first, and the fit leaves dial positions 3, 6 and 9 out. Two evaluations:
 
 ```bash
-build/lustreopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt   # independent: every number from the training part
-build/lustreopto-fit <LA-2A data> opto2a matched                              # threshold, ratio and knee matched to what is scored
+build/orlumeopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt   # independent: every number from the training part
+build/orlumeopto-fit <LA-2A data> opto2a matched                              # threshold, ratio and knee matched to what is scored
 ```
 
 Frozen, the test part scores 0.885 dB, and 0.718 dB in the moments after the level drops. Always say which of the two a figure is.

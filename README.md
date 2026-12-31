@@ -1,10 +1,10 @@
-# LustreOpto
+# Orlume Opto
 
 A free, open-source optical compressor for macOS, Windows and Linux (VST3 and CLAP), inspired by a classic Danish
 tube opto compressor.
 
-**[Download](https://github.com/Sengarion/LustreOpto/releases)** for macOS, Windows and Linux. The
-[wiki](https://github.com/Sengarion/LustreOpto/wiki) explains the whole signal path, with the equations.
+**[Download](https://github.com/Sengarion/OrlumeOpto/releases)** for macOS, Windows and Linux. The
+[wiki](https://github.com/Sengarion/OrlumeOpto/wiki) explains the whole signal path, with the equations.
 
 - **Opto compression fitted to measurements.** The threshold curve and the timing are fitted to public recordings of a real unit.
 - **Tube and transformer colour** from circuit models, with 2x, 4x or 8x oversampling.
@@ -23,8 +23,13 @@ tube opto compressor.
 - **Linux:** x86-64 or ARM64, with glibc 2.35 or later, as in Ubuntu 22.04
 - A host that loads VST3 or CLAP plugins (developed for REAPER)
 
-LustreOpto is developed and used on an Apple Silicon Mac. The other versions are built and tested
+Orlume Opto is developed and used on an Apple Silicon Mac. The other versions are built and tested
 automatically, but have had little or no use in real projects. Reports are welcome under Issues.
+
+## Formerly LustreOpto
+
+Orlume Opto was called LustreOpto before version 0.2.4. It is the same plugin under a new name: projects saved with LustreOpto open with Orlume Opto, with
+their settings. Remove the old files when you upgrade. [Details and steps](docs/BRAND_MIGRATION.md).
 
 ## Build and install
 
@@ -41,11 +46,11 @@ cmake --build build
 ```
 
 - **macOS:** builds for your own Mac's processor and macOS 15 or later. For a build like the download, add `"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0`. The build also installs the plugins for your user, replacing any LustreOpto already there, in
-  `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`.
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0`. `-DORLUMEOPTO_INSTALL=ON` also copies the plugins to
+  `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`, replacing any Orlume Opto already there.
 - **Windows:** configure in an x64 or, on an ARM computer, an ARM64 developer prompt, and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`.
 - **Linux:** add `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`.
-- On Windows and Linux nothing is installed: the plugins are in `build/LustreOpto_artefacts/Release`.
+- Otherwise nothing is installed: the plugins are in `build/OrlumeOpto_artefacts/Release`.
 
 Run the tests with:
 
@@ -64,13 +69,13 @@ to change the code, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the
 
 ## Licence and credits
 
-LustreOpto is free software under the [GNU Affero General Public License, version 3](LICENSE.md), without any warranty. If you
+Orlume Opto is free software under the [GNU Affero General Public License, version 3](LICENSE.md), without any warranty. If you
 distribute it or a modified version, you must offer the source under the same licence.
 
 [CREDITS.md](CREDITS.md) lists the measurements and libraries it builds on.
 
 ## Trademarks
 
-LustreOpto is an independent project. It is not affiliated with, endorsed by or sponsored by any hardware or plugin manufacturer.
+Orlume Opto is an independent project. It is not affiliated with, endorsed by or sponsored by any hardware or plugin manufacturer.
 Product names mentioned in the documentation and the source code are trademarks of their owners and only identify the equipment that
 was studied. TUBE-TECH is a registered trademark of Lydkraft ApS. VST is a trademark of Steinberg Media Technologies GmbH.

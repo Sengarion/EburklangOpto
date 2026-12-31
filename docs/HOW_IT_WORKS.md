@@ -1,4 +1,4 @@
-# How LustreOpto works
+# How Orlume Opto works
 
 ## Signal path
 
