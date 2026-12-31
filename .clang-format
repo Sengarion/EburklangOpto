@@ -1,4 +1,4 @@
-# Orlume Opto code style (copied from DynSat), close to JUCE's own conventions. Applied by the doc-lint agent:
+# Eburklang Opto code style (copied from DynSat), close to JUCE's own conventions. Applied by the doc-lint agent:
 #   xcrun clang-format -i --style=file <files>
 BasedOnStyle: LLVM
 Language: Cpp

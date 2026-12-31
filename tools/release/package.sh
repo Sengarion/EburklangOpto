@@ -18,7 +18,7 @@ mkdir -p "$2"
 output=$(cd "$2" && pwd)
 temporary=${RUNNER_TEMP:-${TMPDIR:-/tmp}}
 here=$(cd "$(dirname "$0")" && pwd)
-options=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DORLUMEOPTO_BUILD_TOOLS=OFF)
+options=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DEBURKLANGOPTO_BUILD_TOOLS=OFF)
 display=()
 exe=
 
@@ -47,12 +47,12 @@ if [ $# -ge 3 ]; then
               -DFETCHCONTENT_SOURCE_DIR_CATCH2="$deps/catch2-src")
 fi
 
-work=$(mktemp -d "$temporary/orlumeopto.XXXXXX")
+work=$(mktemp -d "$temporary/eburklangopto.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 git clone -q "$1" "$work/source"
 commit=$(git -C "$work/source" rev-parse --short HEAD)
-version=$(sed -nE 's/^project\(OrlumeOpto VERSION ([0-9.]+).*/\1/p' "$work/source/CMakeLists.txt")
-name="OrlumeOpto-$version-$platform"
+version=$(sed -nE 's/^project\(EburklangOpto VERSION ([0-9.]+).*/\1/p' "$work/source/CMakeLists.txt")
+name="EburklangOpto-$version-$platform"
 archive="$name.zip"
 case $platform in Linux-*) archive="$name.tar.gz" ;; esac
 [ ! -e "$output/$archive" ] || { echo "$output/$archive exists already"; exit 1; }
@@ -67,39 +67,39 @@ on_display ctest --test-dir "$work/build" -j4 --output-on-failure > "$work/tests
     || { "$here/ci_error.sh" "Tests failed" "$work/tests"; exit 1; }
 grep "tests passed" "$work/tests"
 if [ $platform = macOS-universal ] && [ "$(uname -m)" = arm64 ] && arch -x86_64 /usr/bin/true 2>/dev/null; then
-    for suite in OrlumeOptoDSPTests OrlumeOptoTests; do
+    for suite in EburklangOptoDSPTests EburklangOptoTests; do
         echo "Intel $suite: $(arch -x86_64 "$work/build/Tests/$suite" | grep "All tests passed")"
     done
 fi
 
 # A picture of the panel, to compare the platforms' fonts by eye.
-ORLUMEOPTO_SNAPSHOT="$work/panel.png" on_display "$work/build/Tests/OrlumeOptoTests$exe" "Snapshot: the editor at*" > /dev/null
+EBURKLANGOPTO_SNAPSHOT="$work/panel.png" on_display "$work/build/Tests/EburklangOptoTests$exe" "Snapshot: the editor at*" > /dev/null
 cp "$work/panel.png" "$output/panel-$platform.png"
 
 folder="$work/$name"
 mkdir "$folder"
-cp -R "$work/build/OrlumeOpto_artefacts/Release/VST3/Orlume Opto.vst3" "$folder/"
-cp -R "$work/build/OrlumeOpto_artefacts/Release/CLAP/Orlume Opto.clap" "$folder/"
+cp -R "$work/build/EburklangOpto_artefacts/Release/VST3/Eburklang Opto.vst3" "$folder/"
+cp -R "$work/build/EburklangOpto_artefacts/Release/CLAP/Eburklang Opto.clap" "$folder/"
 cp "$work/source"/{LICENSE,CREDITS,THIRD_PARTY_NOTICES}.md "$folder/"
 
 case $platform in
     macOS-universal) needs="a Mac (Apple Silicon or Intel) with macOS 12 or later"; steps='1. In Finder, choose Go > Go to Folder and enter: ~/Library/Audio/Plug-Ins
-2. Copy Orlume Opto.vst3 into the VST3 folder, and Orlume Opto.clap into the CLAP folder.
+2. Copy Eburklang Opto.vst3 into the VST3 folder, and Eburklang Opto.clap into the CLAP folder.
    You only need the format your host uses. Create the folder if it is not there.
 3. Restart your host and let it scan for new plugins.
 
 IF MACOS BLOCKS IT
-Orlume Opto is not notarized by Apple, so macOS may refuse to open a downloaded copy the first time.
+Eburklang Opto is not notarized by Apple, so macOS may refuse to open a downloaded copy the first time.
 Click Done (not Move to Trash), open System Settings > Privacy & Security, click Open Anyway next to
-Orlume Opto, and scan again in your host. Do this only for a copy from the address below.' ;;
-    Windows-x64) needs="64-bit Windows 10 or later"; steps='1. Copy the whole Orlume Opto.vst3 folder to C:\Program Files\Common Files\VST3
-2. Copy Orlume Opto.clap to C:\Program Files\Common Files\CLAP
+Eburklang Opto, and scan again in your host. Do this only for a copy from the address below.' ;;
+    Windows-x64) needs="64-bit Windows 10 or later"; steps='1. Copy the whole Eburklang Opto.vst3 folder to C:\Program Files\Common Files\VST3
+2. Copy Eburklang Opto.clap to C:\Program Files\Common Files\CLAP
    You only need the format your host uses. Create the folder if it is not there. Windows asks for
    administrator permission.
 3. Restart your host and let it scan for new plugins.' ;;
     Windows-arm64) needs="Windows 11 on an ARM processor, and a host that runs as a native ARM64 app"
-        steps='1. Copy the whole Orlume Opto.vst3 folder to C:\Program Files\Common Files\VST3
-2. Copy Orlume Opto.clap to C:\Program Files\Common Files\CLAP
+        steps='1. Copy the whole Eburklang Opto.vst3 folder to C:\Program Files\Common Files\VST3
+2. Copy Eburklang Opto.clap to C:\Program Files\Common Files\CLAP
    You only need the format your host uses. Create the folder if it is not there. Windows asks for
    administrator permission.
 3. Restart your host and let it scan for new plugins.
@@ -108,25 +108,26 @@ IF YOUR HOST DOES NOT FIND IT
 It may be an x64 or ARM64EC app. Use the Windows-x64 download instead.' ;;
     Linux-*) processor=x86-64
         if [ $platform = Linux-arm64 ]; then processor=ARM64; fi
-        needs="64-bit Linux ($processor) with glibc 2.35 or later, as in Ubuntu 22.04"; steps='1. Copy the whole Orlume Opto.vst3 folder to ~/.vst3
-2. Copy Orlume Opto.clap to ~/.clap
+        needs="64-bit Linux ($processor) with glibc 2.35 or later, as in Ubuntu 22.04"; steps='1. Copy the whole Eburklang Opto.vst3 folder to ~/.vst3
+2. Copy Eburklang Opto.clap to ~/.clap
    You only need the format your host uses. Create the folder if it is not there.
 3. Restart your host and let it scan for new plugins.' ;;
 esac
 cat > "$folder/INSTALL.txt" <<TEXT
-Orlume Opto $version
+Eburklang Opto $version
 Optical compressor, VST3 and CLAP. Needs $needs.
 
 INSTALL
 $steps
 
-UPGRADING FROM LUSTREOPTO
-Orlume Opto was called LustreOpto before version 0.2.4. Hosts see it as the same plugin, so projects saved with
-LustreOpto open with Orlume Opto, with their settings and automation. Don't keep both installed: the host could
-load either one.
+UPGRADING FROM LUSTREOPTO OR ORLUME OPTO
+Eburklang Opto was called LustreOpto, and Orlume Opto in version 0.2.4. Hosts see it as the same plugin, so projects
+saved with either open with Eburklang Opto, with their settings and automation. Don't keep two of them installed:
+the host could load any of them.
 1. Close your host.
-2. Delete LustreOpto.vst3 and LustreOpto.clap (only these two) from the folders above.
-3. Install Orlume Opto as above and start your host. If it still shows the old name, or misses the plugin, let it
+2. From the folders above, delete these, whichever you have (only these four):
+   LustreOpto.vst3, LustreOpto.clap, Orlume Opto.vst3, Orlume Opto.clap
+3. Install Eburklang Opto as above and start your host. If it still shows an old name, or misses the plugin, let it
    scan all plugins again. In REAPER: Preferences > Plug-ins > VST (or CLAP) > Clear cache and re-scan.
 
 UNINSTALL
@@ -134,7 +135,7 @@ Delete the two from the folders above.
 
 LICENCE AND SOURCE
 Free software under the GNU Affero General Public License, version 3 (LICENSE.md), without any warranty.
-Source of this build: https://github.com/Sengarion/OrlumeOpto (commit $commit)
+Source of this build: https://github.com/Sengarion/EburklangOpto (commit $commit)
 CREDITS.md and THIRD_PARTY_NOTICES.md list what it builds on.
 TEXT
 
@@ -145,20 +146,20 @@ fi
 cd "$work"
 case $platform in
     macOS-universal)
-        for bundle in "$folder/Orlume Opto".{vst3,clap}; do
+        for bundle in "$folder/Eburklang Opto".{vst3,clap}; do
             codesign --verify --deep --strict "$bundle"
-            [ "$(lipo -archs "$bundle/Contents/MacOS/Orlume Opto" | tr " " "\n" | sort | xargs)" = "arm64 x86_64" ]
+            [ "$(lipo -archs "$bundle/Contents/MacOS/Eburklang Opto" | tr " " "\n" | sort | xargs)" = "arm64 x86_64" ]
         done
         ditto -c -k --norsrc --noextattr --keepParent "$folder" "$output/$archive" ;;
     Windows-*)
         arch=x86_64-win
         if [ $platform = Windows-arm64 ]; then arch=arm64-win; fi
-        [ -f "$folder/Orlume Opto.vst3/Contents/$arch/Orlume Opto.vst3" ] || { echo "not built for $platform"; exit 1; }
+        [ -f "$folder/Eburklang Opto.vst3/Contents/$arch/Eburklang Opto.vst3" ] || { echo "not built for $platform"; exit 1; }
         cmake -E tar cf "$archive" --format=zip "$name"; cp "$archive" "$output/" ;;
     Linux-*)
         arch=x86_64-linux
         if [ $platform = Linux-arm64 ]; then arch=aarch64-linux; fi
-        [ -f "$folder/Orlume Opto.vst3/Contents/$arch/Orlume Opto.so" ] || { echo "not built for $platform"; exit 1; }
+        [ -f "$folder/Eburklang Opto.vst3/Contents/$arch/Eburklang Opto.so" ] || { echo "not built for $platform"; exit 1; }
         tar czf "$output/$archive" "$name" ;;
 esac
 cd "$output"

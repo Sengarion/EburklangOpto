@@ -10,7 +10,7 @@
 #include <atomic>
 #include <numbers>
 
-namespace orlumeopto::dsp
+namespace eburklangopto::dsp
 {
 /** VU meter constants (ANSI C16.5). */
 struct VUConstants
@@ -181,4 +181,4 @@ struct VUMeterReadings
                               std::memory_order_release);
     }
 };
-} // namespace orlumeopto::dsp
+} // namespace eburklangopto::dsp

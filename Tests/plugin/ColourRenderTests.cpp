@@ -3,11 +3,11 @@
 
 // Renders the dataset's input through the plugin, one row per setting, for the colour comparison
 // (tools/dataset/colour.py). Hidden ([.]): run by name with
-//   ORLUMEOPTO_DATA=<data/converted> ORLUMEOPTO_COLOUR_OUT=<file.npy> [ORLUMEOPTO_COLOUR_SECONDS=20]
-//   OrlumeOptoTests "[colour]"
-// Options (also for tools/dataset/response.py): ORLUMEOPTO_COLOUR_SPLIT=test|train,
-// ORLUMEOPTO_COLOUR_ROWS=<the first N rows>, ORLUMEOPTO_COLOUR_OVERSAMPLING=0...3 (Off...8x; 4x by
-// default), ORLUMEOPTO_COLOUR_THRESHOLD=<dBu for every row, instead of the row's own>.
+//   EBURKLANGOPTO_DATA=<data/converted> EBURKLANGOPTO_COLOUR_OUT=<file.npy> [EBURKLANGOPTO_COLOUR_SECONDS=20]
+//   EburklangOptoTests "[colour]"
+// Options (also for tools/dataset/response.py): EBURKLANGOPTO_COLOUR_SPLIT=test|train,
+// EBURKLANGOPTO_COLOUR_ROWS=<the first N rows>, EBURKLANGOPTO_COLOUR_OVERSAMPLING=0...3 (Off...8x; 4x by
+// default), EBURKLANGOPTO_COLOUR_THRESHOLD=<dBu for every row, instead of the row's own>.
 //
 // Each row of the test split: threshold, ratio and the attack/release knob markings from its z
 // (columns [threshold, ratio, attack, release]), MANUAL timing, 4x, everything else at
@@ -31,8 +31,8 @@
 #include <string>
 #include <vector>
 
-namespace params = orlumeopto::params;
-namespace dsp = orlumeopto::dsp;
+namespace params = eburklangopto::params;
+namespace dsp = eburklangopto::dsp;
 
 namespace
 {
@@ -114,7 +114,7 @@ void writeNpy(const std::string& path, std::size_t rows, std::size_t columns,
               static_cast<std::streamsize>(data.size() * sizeof(float)));
 }
 
-void set(OrlumeOptoAudioProcessor& processor, const char* id, float value)
+void set(EburklangOptoAudioProcessor& processor, const char* id, float value)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     REQUIRE(p != nullptr);
@@ -124,18 +124,18 @@ void set(OrlumeOptoAudioProcessor& processor, const char* id, float value)
 
 TEST_CASE("Colour: render the dataset's test split through the plugin (hidden)", "[.][colour]")
 {
-    const auto root = juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_DATA", "");
-    const auto outPath = juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_COLOUR_OUT", "");
+    const auto root = juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_DATA", "");
+    const auto outPath = juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_COLOUR_OUT", "");
     const double seconds =
-        juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_COLOUR_SECONDS", "20").getDoubleValue();
-    const auto split = juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_COLOUR_SPLIT", "test");
+        juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_COLOUR_SECONDS", "20").getDoubleValue();
+    const auto split = juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_COLOUR_SPLIT", "test");
     const int rowLimit =
-        juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_COLOUR_ROWS", "0").getIntValue();
+        juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_COLOUR_ROWS", "0").getIntValue();
     const auto oversampling = static_cast<float>(
-        juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_COLOUR_OVERSAMPLING", "2")
+        juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_COLOUR_OVERSAMPLING", "2")
             .getIntValue());
     const auto thresholdOverride =
-        juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_COLOUR_THRESHOLD", "");
+        juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_COLOUR_THRESHOLD", "");
     REQUIRE(root.isNotEmpty());
     REQUIRE(outPath.isNotEmpty());
     REQUIRE((split == "test" || split == "train"));

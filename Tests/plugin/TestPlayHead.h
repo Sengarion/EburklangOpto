@@ -7,7 +7,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-namespace orlumeopto::test
+namespace eburklangopto::test
 {
 struct TestPlayHead final : juce::AudioPlayHead
 {
@@ -24,4 +24,4 @@ struct TestPlayHead final : juce::AudioPlayHead
         return info;
     }
 };
-} // namespace orlumeopto::test
+} // namespace eburklangopto::test

@@ -8,10 +8,10 @@
 
 /** The plugin at Tolerance 0: both channels are the fitted model, whichever units the instance drew.
     For every test whose expected values are the model's. */
-struct FittedProcessor final : OrlumeOptoAudioProcessor
+struct FittedProcessor final : EburklangOptoAudioProcessor
 {
     FittedProcessor()
     {
-        getValueTreeState().getParameter(orlumeopto::params::tolerance)->setValueNotifyingHost(0.0f);
+        getValueTreeState().getParameter(eburklangopto::params::tolerance)->setValueNotifyingHost(0.0f);
     }
 };

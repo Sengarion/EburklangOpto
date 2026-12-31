@@ -18,7 +18,7 @@
 #include <numbers>
 #include <type_traits>
 
-namespace orlumeopto::dsp
+namespace eburklangopto::dsp
 {
 /** Two doubles: lane 0 is the left (or mid, or mono) channel, lane 1 the right (or side).
 
@@ -62,18 +62,18 @@ inline Pair smaller(Pair a, Pair b) noexcept { return b < a ? b : a; }
 
 // Compilers before Clang 17 (and 21 for the clamp) lack these builtins; the plain forms give the same
 // results.
-#if defined(__has_builtin) && !defined(ORLUMEOPTO_PLAIN_VECTORS)
+#if defined(__has_builtin) && !defined(EBURKLANGOPTO_PLAIN_VECTORS)
 #if __has_builtin(__builtin_elementwise_sqrt)
-#define ORLUMEOPTO_HAS_VECTOR_SQRT 1
+#define EBURKLANGOPTO_HAS_VECTOR_SQRT 1
 #endif
 #if __has_builtin(__builtin_elementwise_minnum) && __has_builtin(__builtin_elementwise_maxnum)
-#define ORLUMEOPTO_HAS_VECTOR_MINNUM 1
+#define EBURKLANGOPTO_HAS_VECTOR_MINNUM 1
 #endif
 #endif
 
 inline Pair squareRoot(Pair x) noexcept
 {
-#if ORLUMEOPTO_HAS_VECTOR_SQRT
+#if EBURKLANGOPTO_HAS_VECTOR_SQRT
     return __builtin_elementwise_sqrt(x);
 #else
     return Pair{std::sqrt(x[0]), std::sqrt(x[1])};
@@ -83,7 +83,7 @@ inline Pair squareRoot(Pair x) noexcept
 /** x limited to 0...highest; a NaN gives 0. */
 inline Pair clampFromZero(Pair x, double highest) noexcept
 {
-#if ORLUMEOPTO_HAS_VECTOR_MINNUM
+#if EBURKLANGOPTO_HAS_VECTOR_MINNUM
     return __builtin_elementwise_minnum(__builtin_elementwise_maxnum(x, Pair{}), splat<Pair>(highest));
 #else
     return smaller(select(x > Pair{}, x, Pair{}), splat<Pair>(highest));
@@ -131,4 +131,4 @@ inline Pair dbToGain(Pair decibels) noexcept
 {
     return exp2Of(decibels * (std::numbers::ln10 / std::numbers::ln2 / 20.0));
 }
-} // namespace orlumeopto::dsp
+} // namespace eburklangopto::dsp

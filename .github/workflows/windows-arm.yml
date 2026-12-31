@@ -1,4 +1,4 @@
-# Builds, tests, packs and validates Orlume Opto for Windows on ARM, for hosts that run as native ARM64
+# Builds, tests, packs and validates Eburklang Opto for Windows on ARM, for hosts that run as native ARM64
 # apps. Apart from build.yml because the validators have no download for it: they are built here too.
 name: Windows ARM
 
@@ -29,7 +29,7 @@ jobs:
           "%ProgramFiles%\Git\bin\bash.exe" -c "uname -s; echo target $VSCMD_ARG_TGT_ARCH; tools/release/package.sh . out"
       - uses: actions/upload-artifact@v7
         with:
-          name: OrlumeOpto-Windows-arm64
+          name: EburklangOpto-Windows-arm64
           path: out/
           if-no-files-found: error
 
@@ -68,7 +68,7 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: OrlumeOpto-Windows-arm64, path: out }
+        with: { name: EburklangOpto-Windows-arm64, path: out }
       - uses: actions/download-artifact@v8
         with: { name: validators-arm64, path: check }
       - shell: bash

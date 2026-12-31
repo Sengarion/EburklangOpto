@@ -3,7 +3,7 @@
 
 #pragma once
 
-// Fitting FIX./2A's photocell to the LA-2A recordings, for orlumeopto-fit; the scores and the frozen
+// Fitting FIX./2A's photocell to the LA-2A recordings, for eburklangopto-fit; the scores and the frozen
 // evaluation are in OptoReleaseScore.h, the method in docs/VALIDATION.md.
 //
 //   matched   the shipped cell with threshold, ratio and knee matched to the very recordings that are
@@ -18,7 +18,7 @@
 #include "OptoReleaseScore.h"
 
 /** Lets the tests see that the frozen evaluation doesn't reach this file. */
-#define ORLUMEOPTO_OPTO_SEARCH 1
+#define EBURKLANGOPTO_OPTO_SEARCH 1
 
 #include <functional>
 

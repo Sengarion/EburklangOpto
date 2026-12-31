@@ -38,7 +38,7 @@
 
 #include <cmath>
 
-namespace orlumeopto::dsp
+namespace eburklangopto::dsp
 {
 /** Odd soft saturation u / sqrt(1 + u^2): smooth (C-infinity), bounded by +-1, slope 1 at 0.
     For small u it is u - u^3 / 2, so a sine of amplitude A gets H3 / H1 = A^2 / 8. */
@@ -457,4 +457,4 @@ private:
 
 using AudioPath = BasicAudioPath<double>;
 using StereoAudioPath = BasicAudioPath<Pair>;
-} // namespace orlumeopto::dsp
+} // namespace eburklangopto::dsp

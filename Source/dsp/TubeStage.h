@@ -4,7 +4,7 @@
 #pragma once
 
 // 12AX7 common-cathode stage, shared with DynSat, an unpublished plugin by the same
-// maker. Orlume Opto uses it for the CL 1B's ECC83 stage
+// maker. Eburklang Opto uses it for the CL 1B's ECC83 stage
 // with drive 0, so the input is in grid volts. Changed constants:
 // input coupling 100 nF, cathode bypass 100 uF and output blocker 1.5 Hz (there: 22 nF, 22 uF,
 // 10 Hz), so the stage stays flat down to the CL 1B's 5 Hz -3 dB point. The sample loop is written
@@ -14,7 +14,7 @@
 
 #include <array>
 
-namespace orlumeopto::dsp
+namespace eburklangopto::dsp
 {
 /** Starting values for the tube model. Tune by ear. */
 struct TubeConstants
@@ -346,4 +346,4 @@ private:
 };
 
 using LinearTubeStage = BasicLinearTubeStage<double>;
-} // namespace orlumeopto::dsp
+} // namespace eburklangopto::dsp

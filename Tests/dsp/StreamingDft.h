@@ -18,7 +18,7 @@
 #include <cstddef>
 #include <vector>
 
-namespace orlumeopto::dsptest
+namespace eburklangopto::dsptest
 {
 /** Generates e^{-j 2 pi f n stride / fs} for n = 0, 1, 2, ... DC and Nyquist are exact. */
 class DftPhasor
@@ -86,4 +86,4 @@ inline Complex longDft(const std::vector<double>& h, double frequencyHz, double 
 
     return sum;
 }
-} // namespace orlumeopto::dsptest
+} // namespace eburklangopto::dsptest

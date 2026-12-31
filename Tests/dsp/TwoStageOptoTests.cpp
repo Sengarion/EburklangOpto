@@ -18,7 +18,7 @@
 #include <cmath>
 
 using Catch::Matchers::WithinAbs;
-namespace dsp = orlumeopto::dsp;
+namespace dsp = eburklangopto::dsp;
 
 namespace
 {

@@ -16,8 +16,8 @@ TEST_CASE("Oversampling: the same samples and latency as JUCE's equiripple half-
     {
         Juce reference(2, static_cast<std::size_t>(stages), Juce::filterHalfBandFIREquiripple, true, true);
         reference.initProcessing(256);
-        orlumeopto::dsp::HalfBandOversampler oversampler;
-        oversampler.prepare(orlumeopto::makeOversamplingTaps(stages), 256);
+        eburklangopto::dsp::HalfBandOversampler oversampler;
+        oversampler.prepare(eburklangopto::makeOversamplingTaps(stages), 256);
         CHECK(oversampler.getLatency() == juce::roundToInt(reference.getLatencyInSamples()));
 
         juce::Random random(4);

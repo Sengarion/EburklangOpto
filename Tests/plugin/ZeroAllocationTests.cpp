@@ -66,8 +66,8 @@ TEST_CASE("processBlock allocates nothing, while parameters move", "[realtime]")
 {
     const int blockSize = GENERATE(1, 7, 64, 511, 512, 513, 4096);
 
-    orlumeopto::test::TestPlayHead transport; // stopped
-    OrlumeOptoAudioProcessor processor;
+    eburklangopto::test::TestPlayHead transport; // stopped
+    EburklangOptoAudioProcessor processor;
     processor.setPlayHead(&transport);
     processor.prepareToPlay(48000.0, blockSize);
 

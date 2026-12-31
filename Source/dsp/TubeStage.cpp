@@ -3,7 +3,7 @@
 
 #include "TubeStage.h"
 
-namespace orlumeopto::dsp
+namespace eburklangopto::dsp
 {
 namespace
 {
@@ -159,4 +159,4 @@ Pair solveTubeGrid(Pair sourceVolts, Pair vg0, Pair cathodeVolts, Pair& gridAmps
 
     return vg;
 }
-} // namespace orlumeopto::dsp
+} // namespace eburklangopto::dsp

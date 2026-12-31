@@ -24,7 +24,7 @@ namespace
 {
 constexpr double fs = 48000.0;
 
-void set(OrlumeOptoAudioProcessor& processor, const char* id, float value)
+void set(EburklangOptoAudioProcessor& processor, const char* id, float value)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     REQUIRE(p != nullptr);
@@ -41,7 +41,7 @@ float programme(long n)
 }
 
 /** Renders the programme; beforeBlock(first sample) may change settings. */
-std::vector<float> render(OrlumeOptoAudioProcessor& processor, long length,
+std::vector<float> render(EburklangOptoAudioProcessor& processor, long length,
                           const std::function<int(long)>& sizeAt,
                           const std::function<void(long)>& beforeBlock = {})
 {
@@ -115,7 +115,7 @@ TEST_CASE("Starting and stopping the transport leaves the release alone, in any 
         for (const bool toggles : {false, true})
         {
             FittedProcessor processor;
-            orlumeopto::test::TestPlayHead transport;
+            eburklangopto::test::TestPlayHead transport;
             transport.playing = true;
             processor.setPlayHead(&transport);
             set(processor, "timing", static_cast<float>(timing));
@@ -139,8 +139,8 @@ TEST_CASE("Random automation of every parameter, block size and transport stays 
     // Input peaks at 0.6; Input Drive, Gain and Output Trim can add up to 24 + 30 + 24 dB. The output
     // transformer and tubes saturate long before that, but the trim comes after them.
     juce::Random random(20261231);
-    OrlumeOptoAudioProcessor processor;
-    orlumeopto::test::TestPlayHead transport;
+    EburklangOptoAudioProcessor processor;
+    eburklangopto::test::TestPlayHead transport;
     processor.setPlayHead(&transport);
     processor.prepareToPlay(fs, 512);
 

@@ -1,6 +1,6 @@
 # Third-party notices
 
-Orlume Opto is built with JUCE 9, copyright Raw Material Software Limited, used under the GNU Affero General Public
+Eburklang Opto is built with JUCE 9, copyright Raw Material Software Limited, used under the GNU Affero General Public
 License, version 3 (see LICENSE.md). The plugins also contain the libraries below, most of them as part of JUCE.
 
 This software is based in part on the work of the Independent JPEG Group. Portions of this software are copyright

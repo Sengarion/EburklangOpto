@@ -11,7 +11,7 @@
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-namespace dsp = orlumeopto::dsp;
+namespace dsp = eburklangopto::dsp;
 
 TEST_CASE("0 VU = +4 dBu = -18 dBFS, so 0 dBFS = +22 dBu", "[calibration]")
 {

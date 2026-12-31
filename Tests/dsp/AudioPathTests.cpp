@@ -20,8 +20,8 @@
 #include <functional>
 
 using Catch::Matchers::WithinAbs;
-namespace dsp = orlumeopto::dsp;
-namespace test = orlumeopto::dsptest;
+namespace dsp = eburklangopto::dsp;
+namespace test = eburklangopto::dsptest;
 
 namespace
 {

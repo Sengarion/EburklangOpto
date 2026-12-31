@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Holtackers
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Orlume Opto: optical compressor modelled on the Tube-Tech CL 1B (VST3, CLAP).
+# Eburklang Opto: optical compressor modelled on the Tube-Tech CL 1B (VST3, CLAP).
 # See docs/HOW_IT_WORKS.md for the model and docs/ARCHITECTURE.md for the rules the code follows.
 cmake_minimum_required(VERSION 3.22)
 
@@ -10,7 +10,7 @@ cmake_minimum_required(VERSION 3.22)
 # back to macOS 12 (tools/release/package.sh).
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
 
-project(OrlumeOpto VERSION 0.2.4 LANGUAGES C CXX)
+project(EburklangOpto VERSION 0.2.5 LANGUAGES C CXX)
 
 # The DSP uses GNU vector types, which Microsoft's own compiler lacks: use clang-cl on Windows.
 if (MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -31,14 +31,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON) # Linux: the static DSP library goes into shared objects
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>") # no redistributable needed
 
-option(ORLUMEOPTO_BUILD_STANDALONE "Build the development app" OFF)
-option(ORLUMEOPTO_BUILD_TESTS "Build the Catch2 test suite" ON)
+option(EBURKLANGOPTO_BUILD_STANDALONE "Build the development app" OFF)
+option(EBURKLANGOPTO_BUILD_TESTS "Build the Catch2 test suite" ON)
 if (WIN32)
-    set(ORLUMEOPTO_TOOLS_DEFAULT OFF) # tools/fit maps files the POSIX way
+    set(EBURKLANGOPTO_TOOLS_DEFAULT OFF) # tools/fit maps files the POSIX way
 else()
-    set(ORLUMEOPTO_TOOLS_DEFAULT ON)
+    set(EBURKLANGOPTO_TOOLS_DEFAULT ON)
 endif()
-option(ORLUMEOPTO_BUILD_TOOLS "Build the dataset fitting tool (tools/fit)" ${ORLUMEOPTO_TOOLS_DEFAULT})
+option(EBURKLANGOPTO_BUILD_TOOLS "Build the dataset fitting tool (tools/fit)" ${EBURKLANGOPTO_TOOLS_DEFAULT})
 
 include(FetchContent)
 
@@ -56,51 +56,51 @@ FetchContent_Declare(clap-juce-extensions
     GIT_PROGRESS TRUE)
 
 FetchContent_MakeAvailable(JUCE clap-juce-extensions)
-include(cmake/OrlumeClapState.cmake)
+include(cmake/EburklangClapState.cmake)
 
 # Framework-agnostic DSP: no JUCE include paths, so anything in Source/dsp/ that
-# includes JUCE fails to compile in OrlumeOptoDSPTests. JUCE's recommended flag targets only add
+# includes JUCE fails to compile in EburklangOptoDSPTests. JUCE's recommended flag targets only add
 # compiler options (optimisation, warnings).
-add_library(OrlumeOptoDSP STATIC Source/dsp/TubeStage.cpp)
-target_include_directories(OrlumeOptoDSP PUBLIC Source)
-target_compile_features(OrlumeOptoDSP PUBLIC cxx_std_20)
-target_link_libraries(OrlumeOptoDSP
+add_library(EburklangOptoDSP STATIC Source/dsp/TubeStage.cpp)
+target_include_directories(EburklangOptoDSP PUBLIC Source)
+target_compile_features(EburklangOptoDSP PUBLIC cxx_std_20)
+target_link_libraries(EburklangOptoDSP
     PRIVATE
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
 # Off by default, so that a build never replaces the plugins you work with. macOS only: Windows' VST3 folder
 # needs administrator rights.
-option(ORLUMEOPTO_INSTALL "Copy the plugins to ~/Library/Audio/Plug-Ins after building (macOS)" OFF)
+option(EBURKLANGOPTO_INSTALL "Copy the plugins to ~/Library/Audio/Plug-Ins after building (macOS)" OFF)
 if (NOT APPLE)
-    set(ORLUMEOPTO_INSTALL OFF)
+    set(EBURKLANGOPTO_INSTALL OFF)
 endif()
 
-set(ORLUMEOPTO_JUCE_FORMATS VST3)
-if (ORLUMEOPTO_BUILD_STANDALONE)
-    list(APPEND ORLUMEOPTO_JUCE_FORMATS Standalone)
+set(EBURKLANGOPTO_JUCE_FORMATS VST3)
+if (EBURKLANGOPTO_BUILD_STANDALONE)
+    list(APPEND EBURKLANGOPTO_JUCE_FORMATS Standalone)
 endif()
 
 # The codes and IDs are FINAL and keep the plugin's former name (LustreOpto, before 0.2.4): hosts find the
 # plugin in saved projects by them. See docs/BRAND_MIGRATION.md.
-juce_add_plugin(OrlumeOpto
-    PRODUCT_NAME "Orlume Opto"
+juce_add_plugin(EburklangOpto
+    PRODUCT_NAME "Eburklang Opto"
     COMPANY_NAME "Holtackers Audio"
     PLUGIN_MANUFACTURER_CODE Hltk
     PLUGIN_CODE Lopt
     BUNDLE_ID com.holtackers.lustreopto
-    FORMATS ${ORLUMEOPTO_JUCE_FORMATS}
+    FORMATS ${EBURKLANGOPTO_JUCE_FORMATS}
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES Fx Dynamics
-    COPY_PLUGIN_AFTER_BUILD ${ORLUMEOPTO_INSTALL})
+    COPY_PLUGIN_AFTER_BUILD ${EBURKLANGOPTO_INSTALL})
 
 # CLAP via the wrapper. DO_COPY FALSE: the wrapper's copy step runs before anything signs the
 # bundle, so the installed .clap would fail `codesign --verify`.
-clap_juce_extensions_plugin(TARGET OrlumeOpto
+clap_juce_extensions_plugin(TARGET EburklangOpto
     CLAP_ID "com.holtackers.lustreopto"
     CLAP_FEATURES audio-effect compressor stereo mono
     CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 16
@@ -111,63 +111,63 @@ clap_juce_extensions_plugin(TARGET OrlumeOpto
 # moduleinfo.json after signing it, and signs again only when it installs.
 if (APPLE)
     foreach (format VST3 CLAP)
-        add_custom_command(TARGET OrlumeOpto_${format} POST_BUILD
-            COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:OrlumeOpto_${format}>"
+        add_custom_command(TARGET EburklangOpto_${format} POST_BUILD
+            COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:EburklangOpto_${format}>"
             VERBATIM)
     endforeach()
-    if (ORLUMEOPTO_INSTALL)
-        set(ORLUMEOPTO_CLAP_INSTALL_DIR "$ENV{HOME}/Library/Audio/Plug-Ins/CLAP")
-        add_custom_command(TARGET OrlumeOpto_CLAP POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E rm -rf "${ORLUMEOPTO_CLAP_INSTALL_DIR}/Orlume Opto.clap"
-            COMMAND ${CMAKE_COMMAND} -E make_directory "${ORLUMEOPTO_CLAP_INSTALL_DIR}"
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:OrlumeOpto_CLAP>"
-                "${ORLUMEOPTO_CLAP_INSTALL_DIR}/Orlume Opto.clap"
+    if (EBURKLANGOPTO_INSTALL)
+        set(EBURKLANGOPTO_CLAP_INSTALL_DIR "$ENV{HOME}/Library/Audio/Plug-Ins/CLAP")
+        add_custom_command(TARGET EburklangOpto_CLAP POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E rm -rf "${EBURKLANGOPTO_CLAP_INSTALL_DIR}/Eburklang Opto.clap"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${EBURKLANGOPTO_CLAP_INSTALL_DIR}"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_BUNDLE_DIR:EburklangOpto_CLAP>"
+                "${EBURKLANGOPTO_CLAP_INSTALL_DIR}/Eburklang Opto.clap"
             VERBATIM)
     endif()
 endif()
 
-if (APPLE AND TARGET OrlumeOpto_Standalone)
+if (APPLE AND TARGET EburklangOpto_Standalone)
     # The development app is signed locally and never installed.
-    add_custom_command(TARGET OrlumeOpto_Standalone POST_BUILD
-        COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:OrlumeOpto_Standalone>"
+    add_custom_command(TARGET EburklangOpto_Standalone POST_BUILD
+        COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:EburklangOpto_Standalone>"
         VERBATIM)
 endif()
 
-target_sources(OrlumeOpto
+target_sources(EburklangOpto
     PRIVATE
         Source/AnalysisDrawer.cpp
         Source/PluginEditor.cpp
         Source/PluginProcessor.cpp)
 
-target_include_directories(OrlumeOpto
+target_include_directories(EburklangOpto
     PUBLIC
         Source)
 
 # Rendered UI images (Blender, tools/ui/render_assets.py). Without them the editor draws plain
 # shapes, so a checkout without Resources/ui still builds. The contact sheet and the previews
 # are for review only.
-file(GLOB ORLUMEOPTO_UI_IMAGES CONFIGURE_DEPENDS
+file(GLOB EBURKLANGOPTO_UI_IMAGES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/Resources/ui/*.png ${CMAKE_CURRENT_SOURCE_DIR}/Resources/ui/*.jpg)
-list(FILTER ORLUMEOPTO_UI_IMAGES EXCLUDE REGEX "contact_sheet")
+list(FILTER EBURKLANGOPTO_UI_IMAGES EXCLUDE REGEX "contact_sheet")
 
-if (ORLUMEOPTO_UI_IMAGES)
-    juce_add_binary_data(OrlumeOptoUiAssets
-        HEADER_NAME OrlumeOptoUiAssets.h
-        NAMESPACE OrlumeOptoUi
-        SOURCES ${ORLUMEOPTO_UI_IMAGES})
-    target_link_libraries(OrlumeOpto PRIVATE OrlumeOptoUiAssets)
-    target_compile_definitions(OrlumeOpto PUBLIC ORLUMEOPTO_UI_ASSETS=1)
+if (EBURKLANGOPTO_UI_IMAGES)
+    juce_add_binary_data(EburklangOptoUiAssets
+        HEADER_NAME EburklangOptoUiAssets.h
+        NAMESPACE EburklangOptoUi
+        SOURCES ${EBURKLANGOPTO_UI_IMAGES})
+    target_link_libraries(EburklangOpto PRIVATE EburklangOptoUiAssets)
+    target_compile_definitions(EburklangOpto PUBLIC EBURKLANGOPTO_UI_ASSETS=1)
 endif()
 
-target_compile_definitions(OrlumeOpto
+target_compile_definitions(EburklangOpto
     PUBLIC
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
         JUCE_VST3_CAN_REPLACE_VST2=0)
 
-target_link_libraries(OrlumeOpto
+target_link_libraries(EburklangOpto
     PRIVATE
-        OrlumeOptoDSP
+        EburklangOptoDSP
         juce::juce_audio_utils
         juce::juce_dsp
     PUBLIC
@@ -176,23 +176,23 @@ target_link_libraries(OrlumeOpto
 
 # Elsewhere, link-time optimisation needs a matching LLVM linker and archiver.
 if (APPLE)
-    target_link_libraries(OrlumeOpto PUBLIC juce::juce_recommended_lto_flags)
+    target_link_libraries(EburklangOpto PUBLIC juce::juce_recommended_lto_flags)
 endif()
 
 # Dataset fitting tool: runs the plugin's own control path, so
 # no JUCE, like the DSP tests. Not installed.
-if (ORLUMEOPTO_BUILD_TOOLS)
+if (EBURKLANGOPTO_BUILD_TOOLS)
     find_package(Threads REQUIRED)
-    add_executable(orlumeopto-fit tools/fit/FitControlPath.cpp)
-    target_link_libraries(orlumeopto-fit
+    add_executable(eburklangopto-fit tools/fit/FitControlPath.cpp)
+    target_link_libraries(eburklangopto-fit
         PRIVATE
-            OrlumeOptoDSP
+            EburklangOptoDSP
             Threads::Threads
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags)
 endif()
 
-if (ORLUMEOPTO_BUILD_TESTS)
+if (EBURKLANGOPTO_BUILD_TESTS)
     FetchContent_Declare(Catch2
         GIT_REPOSITORY https://github.com/catchorg/Catch2.git
         GIT_TAG v3.16.1

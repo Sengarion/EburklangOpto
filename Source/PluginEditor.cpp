@@ -7,24 +7,24 @@
 #include "PluginProcessor.h"
 #include "dsp/VUMeterBallistics.h"
 
-#if ORLUMEOPTO_UI_ASSETS
-    #include "OrlumeOptoUiAssets.h"
+#if EBURKLANGOPTO_UI_ASSETS
+    #include "EburklangOptoUiAssets.h"
 #endif
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-using orlumeopto::ui::ChoiceRow;
-using orlumeopto::ui::Knob;
-using orlumeopto::ui::MenuButton;
-using orlumeopto::ui::ParameterSlider;
-using orlumeopto::ui::RotarySwitch;
-using orlumeopto::ui::SettingsMenu;
-using orlumeopto::ui::ToggleSwitch;
-using orlumeopto::ui::UiImages;
-using orlumeopto::ui::VuMeter;
-namespace params = orlumeopto::params;
+using eburklangopto::ui::ChoiceRow;
+using eburklangopto::ui::Knob;
+using eburklangopto::ui::MenuButton;
+using eburklangopto::ui::ParameterSlider;
+using eburklangopto::ui::RotarySwitch;
+using eburklangopto::ui::SettingsMenu;
+using eburklangopto::ui::ToggleSwitch;
+using eburklangopto::ui::UiImages;
+using eburklangopto::ui::VuMeter;
+namespace params = eburklangopto::params;
 
 namespace
 {
@@ -111,7 +111,7 @@ int choiceCount(const juce::RangedAudioParameter& parameter)
     return 2;
 }
 
-/** Halves an ARGB image (2 x 2 box average of premultiplied pixels). From Orlume TX. */
+/** Halves an ARGB image (2 x 2 box average of premultiplied pixels). From Eburklang TX. */
 juce::Image halve(const juce::Image& source)
 {
     const int width = std::max(1, source.getWidth() / 2);
@@ -140,7 +140,7 @@ juce::Image halve(const juce::Image& source)
     return result;
 }
 
-/** Halves while the image is more than twice the target, then resamples once. From Orlume TX. */
+/** Halves while the image is more than twice the target, then resamples once. From Eburklang TX. */
 juce::Image resizedFor(juce::Image image, int width, int height)
 {
     image = image.convertedToFormat(juce::Image::ARGB);
@@ -174,16 +174,16 @@ float positionOf(const juce::RangedAudioParameter& parameter, float value)
 //==============================================================================
 UiImages::UiImages()
 {
-#if ORLUMEOPTO_UI_ASSETS
-    for (int i = 0; i < OrlumeOptoUi::namedResourceListSize; ++i)
+#if EBURKLANGOPTO_UI_ASSETS
+    for (int i = 0; i < EburklangOptoUi::namedResourceListSize; ++i)
     {
         int size = 0;
 
         if (const auto* data =
-                OrlumeOptoUi::getNamedResource(OrlumeOptoUi::namedResourceList[i], size))
+                EburklangOptoUi::getNamedResource(EburklangOptoUi::namedResourceList[i], size))
             sources[juce::File::createFileWithoutCheckingPath(
-                        OrlumeOptoUi::getNamedResourceOriginalFilename(
-                            OrlumeOptoUi::namedResourceList[i]))
+                        EburklangOptoUi::getNamedResourceOriginalFilename(
+                            EburklangOptoUi::namedResourceList[i]))
                         .getFileNameWithoutExtension()] = {data, size};
     }
 #endif
@@ -266,7 +266,7 @@ size_t UiImages::cachedBytes() const
 }
 
 //==============================================================================
-orlumeopto::ui::PanelLookAndFeel::PanelLookAndFeel()
+eburklangopto::ui::PanelLookAndFeel::PanelLookAndFeel()
 {
     setColour(juce::BubbleComponent::backgroundColourId, juce::Colour(0xff15181c));
     setColour(juce::BubbleComponent::outlineColourId, juce::Colour(0xff4a525c));
@@ -282,12 +282,12 @@ orlumeopto::ui::PanelLookAndFeel::PanelLookAndFeel()
     setColour(juce::ComboBox::outlineColourId, menuOutline); // a TextButton's outline too
 }
 
-juce::Font orlumeopto::ui::PanelLookAndFeel::getTextButtonFont(juce::TextButton&, int)
+juce::Font eburklangopto::ui::PanelLookAndFeel::getTextButtonFont(juce::TextButton&, int)
 {
     return panelFont(10.0f);
 }
 
-void orlumeopto::ui::PanelLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y,
+void eburklangopto::ui::PanelLookAndFeel::drawRotarySlider(juce::Graphics& g, int x, int y,
                                                         int width, int height, float position,
                                                         float startAngle, float endAngle,
                                                         juce::Slider& slider)
@@ -359,7 +359,7 @@ juce::TextLayout tooltipLayout(const juce::String& text)
 }
 } // namespace
 
-juce::Rectangle<int> orlumeopto::ui::PanelLookAndFeel::getTooltipBounds(
+juce::Rectangle<int> eburklangopto::ui::PanelLookAndFeel::getTooltipBounds(
     const juce::String& text, juce::Point<int> screenPosition, juce::Rectangle<int> parentArea)
 {
     const auto layout = tooltipLayout(text);
@@ -378,7 +378,7 @@ juce::Rectangle<int> orlumeopto::ui::PanelLookAndFeel::getTooltipBounds(
         .constrainedWithin(parentArea);
 }
 
-void orlumeopto::ui::PanelLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text,
+void eburklangopto::ui::PanelLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text,
                                                    int width, int height)
 {
     const auto bounds = juce::Rectangle<int>(width, height).toFloat();
@@ -1060,7 +1060,7 @@ float knobSizeFor(float capRadius)
 } // namespace
 
 //==============================================================================
-void OrlumeOptoAudioProcessorEditor::NeedleMechanics::step(double target, double seconds,
+void EburklangOptoAudioProcessorEditor::NeedleMechanics::step(double target, double seconds,
                                                            double omegaScale) noexcept
 {
     // The meter movement: the same 2nd-order system as dsp::VUMeterBallistics, stepped exactly
@@ -1084,7 +1084,7 @@ void OrlumeOptoAudioProcessorEditor::NeedleMechanics::step(double target, double
     }
 }
 
-OrlumeOptoAudioProcessorEditor::OrlumeOptoAudioProcessorEditor(OrlumeOptoAudioProcessor& owner)
+EburklangOptoAudioProcessorEditor::EburklangOptoAudioProcessorEditor(EburklangOptoAudioProcessor& owner)
     : AudioProcessorEditor(owner), audioProcessor(owner), drawer(owner),
       settingsMenu(owner.getValueTreeState(), settingsButton)
 {
@@ -1148,24 +1148,24 @@ OrlumeOptoAudioProcessorEditor::OrlumeOptoAudioProcessorEditor(OrlumeOptoAudioPr
     addMouseListener(&settingsMenu, true); // a click elsewhere closes it
     updateUnits();
 
-    needle.zeta = orlumeopto::dsp::vuDampingRatio(orlumeopto::dsp::VUConstants::overshoot);
-    needle.omega = orlumeopto::dsp::vuNaturalFrequency(
-        needle.zeta, orlumeopto::dsp::VUConstants::riseFraction,
-        orlumeopto::dsp::VUConstants::riseSeconds);
+    needle.zeta = eburklangopto::dsp::vuDampingRatio(eburklangopto::dsp::VUConstants::overshoot);
+    needle.omega = eburklangopto::dsp::vuNaturalFrequency(
+        needle.zeta, eburklangopto::dsp::VUConstants::riseFraction,
+        eburklangopto::dsp::VUConstants::riseSeconds);
 
     setSize(editorWidth, editorHeight);
     lastTick = juce::Time::getMillisecondCounterHiRes();
     startTimerHz(60);
 }
 
-OrlumeOptoAudioProcessorEditor::~OrlumeOptoAudioProcessorEditor()
+EburklangOptoAudioProcessorEditor::~EburklangOptoAudioProcessorEditor()
 {
     stopTimer();
     removeMouseListener(&settingsMenu);
     setLookAndFeel(nullptr);
 }
 
-Knob& OrlumeOptoAudioProcessorEditor::addKnob(const char* parameterID, float capRadius)
+Knob& EburklangOptoAudioProcessorEditor::addKnob(const char* parameterID, float capRadius)
 {
     auto& state = audioProcessor.getValueTreeState();
     auto knob = std::make_unique<Knob>();
@@ -1183,7 +1183,7 @@ Knob& OrlumeOptoAudioProcessorEditor::addKnob(const char* parameterID, float cap
     return *knobs.back();
 }
 
-void OrlumeOptoAudioProcessorEditor::updateOversamplingStatus()
+void EburklangOptoAudioProcessorEditor::updateOversamplingStatus()
 {
     juce::String next;
     if (audioProcessor.isOversamplingPending())
@@ -1198,7 +1198,7 @@ void OrlumeOptoAudioProcessorEditor::updateOversamplingStatus()
     }
 }
 
-void OrlumeOptoAudioProcessorEditor::updateUnits()
+void EburklangOptoAudioProcessorEditor::updateUnits()
 {
     const auto units = audioProcessor.getUnits();
     const bool mono = audioProcessor.getMainBusNumInputChannels() == 1 ||
@@ -1209,7 +1209,7 @@ void OrlumeOptoAudioProcessorEditor::updateUnits()
                                     juce::String(units.second + 1));
 }
 
-void OrlumeOptoAudioProcessorEditor::updateTimingLock()
+void EburklangOptoAudioProcessorEditor::updateTimingLock()
 {
     // FIXED and FIX./2A have their own times: Attack and Release do nothing there, so they lock
     // at FIX. In MANUAL and FIX./MAN. they set the manual timing and turn as usual.
@@ -1227,7 +1227,7 @@ void OrlumeOptoAudioProcessorEditor::updateTimingLock()
         }
 }
 
-void OrlumeOptoAudioProcessorEditor::resized()
+void EburklangOptoAudioProcessorEditor::resized()
 {
     for (std::size_t i = 0; i < knobs.size(); ++i)
     {
@@ -1274,7 +1274,7 @@ void OrlumeOptoAudioProcessorEditor::resized()
     drawer.place(drawerLeft, drawerWidth, editorHeight);
 }
 
-void OrlumeOptoAudioProcessorEditor::paint(juce::Graphics& g)
+void EburklangOptoAudioProcessorEditor::paint(juce::Graphics& g)
 {
     const float scale = physicalScale(g);
 
@@ -1291,7 +1291,7 @@ void OrlumeOptoAudioProcessorEditor::paint(juce::Graphics& g)
     g.drawImage(panelCache, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
 }
 
-void OrlumeOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
+void EburklangOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
 {
     const auto bounds = getLocalBounds().toFloat();
 
@@ -1311,12 +1311,12 @@ void OrlumeOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
     g.fillRect(bounds);
 
     // Header.
-    print(g, "ORLUME", {58.0f, 14.0f, 160.0f, 34.0f}, 27.0f, juce::Justification::centredLeft);
-    print(g, "OPTO", {186.0f, 17.0f, 90.0f, 30.0f}, 20.0f, juce::Justification::centredLeft,
+    print(g, "EBURKLANG", {58.0f, 14.0f, 220.0f, 34.0f}, 27.0f, juce::Justification::centredLeft);
+    print(g, "OPTO", {236.0f, 17.0f, 90.0f, 30.0f}, 20.0f, juce::Justification::centredLeft,
           inkSoft, false);
     print(g, juce::String::fromUTF8("OPTICAL COMPRESSOR  \xc2\xb7  VALVE AMPLIFIER  \xc2\xb7  "
                                     "TRANSFORMER BALANCED"),
-          {262.0f, 19.0f, 420.0f, 24.0f}, 9.5f, juce::Justification::centredLeft, inkSoft);
+          {312.0f, 19.0f, 420.0f, 24.0f}, 9.5f, juce::Justification::centredLeft, inkSoft);
     print(g, "HOLTACKERS AUDIO", {880.0f, 19.0f, 160.0f, 24.0f}, 10.0f,
           juce::Justification::centredRight, inkSoft);
     // The version, from CMake's project(VERSION ...), the same one the hosts read.
@@ -1458,7 +1458,7 @@ void OrlumeOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
     g.drawLine(ruleLeft, 299.0f, ruleRight, 299.0f, 1.0f);
 }
 
-void OrlumeOptoAudioProcessorEditor::advanceMeter(double seconds)
+void EburklangOptoAudioProcessorEditor::advanceMeter(double seconds)
 {
     const auto& readings = audioProcessor.getMeterReadings();
     const int mode = meterSwitch->getIndex();
@@ -1477,7 +1477,7 @@ void OrlumeOptoAudioProcessorEditor::advanceMeter(double seconds)
             mode == static_cast<int>(params::Meter::Input) ? readings.inputDbfs : readings.outputDbfs;
         const double dbfs = std::max(source[0].load(std::memory_order_acquire),
                                      source[1].load(std::memory_order_acquire));
-        target = std::pow(10.0, (dbfs - orlumeopto::dsp::VUConstants::referenceDbfs) / 20.0);
+        target = std::pow(10.0, (dbfs - eburklangopto::dsp::VUConstants::referenceDbfs) / 20.0);
         omegaScale = 4.0;
     }
 
@@ -1488,7 +1488,7 @@ void OrlumeOptoAudioProcessorEditor::advanceMeter(double seconds)
     vu.setDeflection(needle.position);
 }
 
-void OrlumeOptoAudioProcessorEditor::timerCallback()
+void EburklangOptoAudioProcessorEditor::timerCallback()
 {
     const double now = juce::Time::getMillisecondCounterHiRes();
     updateOversamplingStatus();

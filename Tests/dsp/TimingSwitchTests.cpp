@@ -22,8 +22,8 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace dsp = orlumeopto::dsp;
-namespace test = orlumeopto::dsptest;
+namespace dsp = eburklangopto::dsp;
+namespace test = eburklangopto::dsptest;
 using Mode = dsp::TimingMode;
 
 namespace
@@ -267,7 +267,7 @@ TEST_CASE("A new oversampling rate takes over a change of Timing mode", "[contro
                 run(from, fs, 0.0, since);
                 const double heard = test::toDb(gain);
 
-                // As OrlumeOptoAudioProcessor hands over.
+                // As EburklangOptoAudioProcessor hands over.
                 to.reset();
                 to.setSettings(from.getSettings());
                 to.copyEnvelope(from);

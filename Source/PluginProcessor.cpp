@@ -17,8 +17,8 @@ JUCE_END_IGNORE_WARNINGS_GCC_LIKE
 
 namespace
 {
-namespace params = orlumeopto::params;
-namespace dsp = orlumeopto::dsp;
+namespace params = eburklangopto::params;
+namespace dsp = eburklangopto::dsp;
 using FVO = juce::FloatVectorOperations;
 
 int choiceIndex(const std::atomic<float>* param, int numChoices) noexcept
@@ -80,18 +80,18 @@ static_assert(static_cast<int>(params::StereoMode::MidSide) ==
               static_cast<int>(dsp::StereoMode::MidSide));
 static_assert(static_cast<int>(params::StereoMode::Mono) == static_cast<int>(dsp::StereoMode::Mono));
 static_assert(static_cast<int>(params::Oversampling::x8) + 1 ==
-              OrlumeOptoAudioProcessor::numPipelines);
+              EburklangOptoAudioProcessor::numPipelines);
 
 /** The state's root attributes for the two units. Part of the session format: never change. */
 constexpr std::array<const char*, 2> unitAttributes{"unitA", "unitB"};
 } // namespace
 
-OrlumeOptoAudioProcessor::OrlumeOptoAudioProcessor()
+EburklangOptoAudioProcessor::EburklangOptoAudioProcessor()
     : AudioProcessor(BusesProperties()
                          .withInput("Input", juce::AudioChannelSet::stereo(), true)
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)
                          .withInput("Sidechain", juce::AudioChannelSet::stereo(), false)),
-      apvts(*this, nullptr, stateType, orlumeopto::params::createParameterLayout())
+      apvts(*this, nullptr, stateType, eburklangopto::params::createParameterLayout())
 {
     inputDriveParam = apvts.getRawParameterValue(params::inputDrive);
     thresholdParam = apvts.getRawParameterValue(params::threshold);
@@ -114,24 +114,24 @@ OrlumeOptoAudioProcessor::OrlumeOptoAudioProcessor()
     startTimerHz(ticksPerSecond);
 }
 
-OrlumeOptoAudioProcessor::~OrlumeOptoAudioProcessor()
+EburklangOptoAudioProcessor::~EburklangOptoAudioProcessor()
 {
     stopTimer();
     UnitPool::get().release(getUnits());
 }
 
-orlumeopto::dsp::UnitPair OrlumeOptoAudioProcessor::getUnits() const noexcept
+eburklangopto::dsp::UnitPair EburklangOptoAudioProcessor::getUnits() const noexcept
 {
     const int packed = unitPair.load();
     return {packed & 0xff, packed >> 8};
 }
 
-void OrlumeOptoAudioProcessor::setUnits(dsp::UnitPair pair) noexcept
+void EburklangOptoAudioProcessor::setUnits(dsp::UnitPair pair) noexcept
 {
     unitPair.store(pair.first | (pair.second << 8));
 }
 
-void OrlumeOptoAudioProcessor::redrawUnits()
+void EburklangOptoAudioProcessor::redrawUnits()
 {
     // Drawn before the old pair goes back, so it can't come up again while others are free.
     const auto old = getUnits();
@@ -140,12 +140,12 @@ void OrlumeOptoAudioProcessor::redrawUnits()
     updateHostDisplay(juce::AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 
-const juce::String OrlumeOptoAudioProcessor::getName() const
+const juce::String EburklangOptoAudioProcessor::getName() const
 {
     return JucePlugin_Name;
 }
 
-int OrlumeOptoAudioProcessor::effectivePipeline(double sampleRate, int choice) noexcept
+int EburklangOptoAudioProcessor::effectivePipeline(double sampleRate, int choice) noexcept
 {
     int index = std::clamp(choice, 0, numPipelines - 1);
 
@@ -157,14 +157,14 @@ int OrlumeOptoAudioProcessor::effectivePipeline(double sampleRate, int choice) n
     return index;
 }
 
-bool OrlumeOptoAudioProcessor::isOversamplingPending() const noexcept
+bool EburklangOptoAudioProcessor::isOversamplingPending() const noexcept
 {
     const double rate = preparedSampleRate.load();
     return rate > 0.0 &&
            effectivePipeline(rate, choiceIndex(oversamplingParam, numPipelines)) != getActivePipeline();
 }
 
-void OrlumeOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
+void EburklangOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlockSize)
 {
     int latency = 0;
     {
@@ -191,7 +191,7 @@ void OrlumeOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlock
 
             p.built = true;
             p.factorLog2 = index;
-            const auto taps = orlumeopto::makeOversamplingTaps(index);
+            const auto taps = eburklangopto::makeOversamplingTaps(index);
 
             for (auto* oversampler : {&p.main, &p.key, &p.analysis})
                 oversampler->prepare(taps, maxChunkSize);
@@ -247,12 +247,12 @@ void OrlumeOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBlock
     preparedSampleRate.store(sampleRate);
 }
 
-void OrlumeOptoAudioProcessor::releaseResources()
+void EburklangOptoAudioProcessor::releaseResources()
 {
     preparedSampleRate.store(0.0);
 }
 
-void OrlumeOptoAudioProcessor::reset()
+void EburklangOptoAudioProcessor::reset()
 {
     // CLAP hosts call this on the audio thread, so it never waits. If the message thread has the
     // engine, the next block resets before it processes.
@@ -264,7 +264,7 @@ void OrlumeOptoAudioProcessor::reset()
         resetPending.store(true);
 }
 
-void OrlumeOptoAudioProcessor::resetState() noexcept
+void EburklangOptoAudioProcessor::resetState() noexcept
 {
     auto& pipeline = active();
 
@@ -298,7 +298,7 @@ void OrlumeOptoAudioProcessor::resetState() noexcept
     meters.clear();
 }
 
-void OrlumeOptoAudioProcessor::commitOversampling() noexcept
+void EburklangOptoAudioProcessor::commitOversampling() noexcept
 {
     const int target =
         effectivePipeline(pipelineRate, choiceIndex(oversamplingParam, numPipelines));
@@ -327,7 +327,7 @@ void OrlumeOptoAudioProcessor::commitOversampling() noexcept
     latencyToReport.store(to.latency);
 }
 
-bool OrlumeOptoAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
+bool EburklangOptoAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {
     const auto mainOut = layouts.getMainOutputChannelSet();
 
@@ -350,12 +350,12 @@ bool OrlumeOptoAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts
     return true;
 }
 
-void OrlumeOptoAudioProcessor::timerCallback()
+void EburklangOptoAudioProcessor::timerCallback()
 {
     updateFromMessageThread();
 }
 
-int OrlumeOptoAudioProcessor::idleTicksToCommit() const noexcept
+int EburklangOptoAudioProcessor::idleTicksToCommit() const noexcept
 {
     if (!lastBlockPlaying.load())
         return 2;
@@ -363,7 +363,7 @@ int OrlumeOptoAudioProcessor::idleTicksToCommit() const noexcept
     return static_cast<int>(std::ceil((1.0 + 2.0 * longestBlockSeconds.load()) * ticksPerSecond));
 }
 
-void OrlumeOptoAudioProcessor::updateFromMessageThread()
+void EburklangOptoAudioProcessor::updateFromMessageThread()
 {
     // A host that stopped calling process (stopped transport, FX idle) isn't processing audio:
     // commit here. The try-lock keeps a process call that starts meanwhile out, and that call
@@ -405,7 +405,7 @@ void OrlumeOptoAudioProcessor::updateFromMessageThread()
 }
 
 //==============================================================================
-void OrlumeOptoAudioProcessor::updateParameters() noexcept
+void EburklangOptoAudioProcessor::updateParameters() noexcept
 {
     dsp::ControlSettings settings;
     settings.thresholdDbfs = dsp::dbuToDbfs(value(thresholdParam));
@@ -445,7 +445,7 @@ void OrlumeOptoAudioProcessor::updateParameters() noexcept
         choiceIndex(levelMatchParam, 2) == static_cast<int>(params::LevelMatch::On) ? 1.0 : 0.0);
 }
 
-void OrlumeOptoAudioProcessor::setAnalysis(bool on) noexcept
+void EburklangOptoAudioProcessor::setAnalysis(bool on) noexcept
 {
     if (on)
     {
@@ -457,18 +457,18 @@ void OrlumeOptoAudioProcessor::setAnalysis(bool on) noexcept
     analysing = on;
 }
 
-void OrlumeOptoAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void EburklangOptoAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     process(buffer, false);
 }
 
-void OrlumeOptoAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer,
+void EburklangOptoAudioProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer,
                                                     juce::MidiBuffer&)
 {
     process(buffer, true);
 }
 
-void OrlumeOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool bypassed)
+void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool bypassed)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -576,9 +576,9 @@ void OrlumeOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool by
     publishMeters(numMain);
 }
 
-void OrlumeOptoAudioProcessor::publishMeters(int numMain) noexcept
+void EburklangOptoAudioProcessor::publishMeters(int numMain) noexcept
 {
-    for (int ch = 0; ch < orlumeopto::dsp::VUMeterReadings::numChannels; ++ch)
+    for (int ch = 0; ch < eburklangopto::dsp::VUMeterReadings::numChannels; ++ch)
     {
         // A mono bus shows its one channel on both sides.
         const auto source = static_cast<std::size_t>(std::min(ch, numMain - 1));
@@ -592,7 +592,7 @@ void OrlumeOptoAudioProcessor::publishMeters(int numMain) noexcept
     }
 }
 
-void OrlumeOptoAudioProcessor::processChunk(float* const* main, int numMain,
+void EburklangOptoAudioProcessor::processChunk(float* const* main, int numMain,
                                             const float* const* sidechain, int numSidechain,
                                             int numSamples) noexcept
 {
@@ -786,7 +786,7 @@ void OrlumeOptoAudioProcessor::processChunk(float* const* main, int numMain,
         outputVu[static_cast<std::size_t>(ch)].process(main[ch], numSamples);
 }
 
-void OrlumeOptoAudioProcessor::processPipeline(int numMain, int numKey, int numSamples) noexcept
+void EburklangOptoAudioProcessor::processPipeline(int numMain, int numKey, int numSamples) noexcept
 {
     auto& pipeline = active();
     const int factor = 1 << pipeline.factorLog2;
@@ -938,12 +938,12 @@ void OrlumeOptoAudioProcessor::processPipeline(int numMain, int numKey, int numS
     }
 }
 
-juce::AudioProcessorEditor* OrlumeOptoAudioProcessor::createEditor()
+juce::AudioProcessorEditor* EburklangOptoAudioProcessor::createEditor()
 {
-    return new OrlumeOptoAudioProcessorEditor(*this);
+    return new EburklangOptoAudioProcessorEditor(*this);
 }
 
-void OrlumeOptoAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
+void EburklangOptoAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
     if (const auto xml = apvts.copyState().createXml())
     {
@@ -955,12 +955,12 @@ void OrlumeOptoAudioProcessor::getStateInformation(juce::MemoryBlock& destData)
     }
 }
 
-void OrlumeOptoAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
+void EburklangOptoAudioProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
     restoreState(data, sizeInBytes);
 }
 
-bool OrlumeOptoAudioProcessor::restoreState(const void* data, int sizeInBytes)
+bool EburklangOptoAudioProcessor::restoreState(const void* data, int sizeInBytes)
 {
     // JUCE stores the XML length in the second word and will parse a shorter prefix
     // if the stream ends early. Reject that case even if the prefix looks complete.
@@ -994,5 +994,5 @@ bool OrlumeOptoAudioProcessor::restoreState(const void* data, int sizeInBytes)
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new OrlumeOptoAudioProcessor();
+    return new EburklangOptoAudioProcessor();
 }

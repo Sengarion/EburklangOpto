@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace orlumeopto::ui
+namespace eburklangopto::ui
 {
 namespace
 {
@@ -62,7 +62,7 @@ juce::String hzLabel(double hz)
 } // namespace
 
 //==============================================================================
-HarmonicsView::HarmonicsView(OrlumeOptoAudioProcessor& owner) : processor(owner)
+HarmonicsView::HarmonicsView(EburklangOptoAudioProcessor& owner) : processor(owner)
 {
     setOpaque(true);
     setInterceptsMouseClicks(false, false);
@@ -351,7 +351,7 @@ void HarmonicsView::paint(juce::Graphics& g)
 }
 
 //==============================================================================
-GainReductionView::GainReductionView(OrlumeOptoAudioProcessor& owner)
+GainReductionView::GainReductionView(EburklangOptoAudioProcessor& owner)
     : processor(owner), entries(static_cast<std::size_t>(dsp::GainReductionHistory::size))
 {
     setOpaque(true);
@@ -602,7 +602,7 @@ void GainReductionView::paint(juce::Graphics& g)
 }
 
 //==============================================================================
-AnalysisDrawer::AnalysisDrawer(OrlumeOptoAudioProcessor& owner)
+AnalysisDrawer::AnalysisDrawer(EburklangOptoAudioProcessor& owner)
     : processor(owner), harmonics(owner), gainReduction(owner)
 {
     addChildComponent(harmonics);
@@ -802,4 +802,4 @@ void AnalysisDrawer::paintOverChildren(juce::Graphics& g)
         }
     }
 }
-} // namespace orlumeopto::ui
+} // namespace eburklangopto::ui

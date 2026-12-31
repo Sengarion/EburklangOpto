@@ -20,7 +20,7 @@
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-namespace dsp = orlumeopto::dsp;
+namespace dsp = eburklangopto::dsp;
 using Variations = dsp::UnitVariations;
 
 namespace

@@ -20,9 +20,9 @@
 #include <vector>
 
 using Catch::Matchers::WithinAbs;
-namespace params = orlumeopto::params;
-using orlumeopto::dsp::UnitPair;
-using Processor = OrlumeOptoAudioProcessor;
+namespace params = eburklangopto::params;
+using eburklangopto::dsp::UnitPair;
+using Processor = EburklangOptoAudioProcessor;
 
 namespace
 {
@@ -300,7 +300,7 @@ TEST_CASE("The settings menu shows the unit numbers; REDRAW draws two others", "
     Processor processor;
     load(processor, {6, 18});
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditorAndMakeActive());
-    auto& menu = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*editor).getSettingsMenu();
+    auto& menu = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*editor).getSettingsMenu();
     CHECK(menu.getUnitsText() == juce::String::fromUTF8("UNITS 7 \xc2\xb7 19"));
 
     auto* redraw = dynamic_cast<juce::TextButton*>(menu.findChildWithID("redraw"));

@@ -25,8 +25,8 @@
 #include <string>
 #include <vector>
 
-namespace dsp = orlumeopto::dsp;
-namespace tst = orlumeopto::dsptest;
+namespace dsp = eburklangopto::dsp;
+namespace tst = eburklangopto::dsptest;
 
 namespace
 {

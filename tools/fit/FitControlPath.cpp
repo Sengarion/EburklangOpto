@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Holtackers
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// orlumeopto-fit: fits the control path's dynamics to the CL 1B dataset
+// eburklangopto-fit: fits the control path's dynamics to the CL 1B dataset
 // (docs/ARCHITECTURE.md, "Fitting"). No JUCE: it runs the plugin's own dsp::ControlPath, so the fitted model is the
 // shipped model, sample for sample.
 //
@@ -24,8 +24,8 @@
 // and 4, the opto on/off times, the slow-trap fraction and time, and the detector low-pass corner.
 //
 // Usage:
-//   orlumeopto-fit <data/converted> eval [options]   evaluate one parameter set, per-row table
-//   orlumeopto-fit <data/converted> fit  [options]   Nelder-Mead from the given parameter set
+//   eburklangopto-fit <data/converted> eval [options]   evaluate one parameter set, per-row table
+//   eburklangopto-fit <data/converted> fit  [options]   Nelder-Mead from the given parameter set
 // Options:
 //   --topology ff|fb|net     detector before (ff) or after (fb) the attenuator, or the service
 //                            manual's network (net: gamma, rr2/rr6/rr10, vk; no static curve;
@@ -42,7 +42,7 @@
 //   --loss all|envelope      what `fit` minimises (all needs the train split, 40 s or more)  [all]
 //   --trace ROW FILE         write ROW's frames (t, input dB, measured, model gain dB) as CSV
 //
-//   orlumeopto-fit <LA-2A data> opto2a <command>    FIX./2A's photocell against the LA-2A recordings
+//   eburklangopto-fit <LA-2A data> opto2a <command>    FIX./2A's photocell against the LA-2A recordings
 //     matched [train|test] [rounds]    threshold, ratio and knee matched to the recordings that are scored
 //     fit [rounds] | fit-all [rounds]  fits the cell (training recordings only)
 //     freeze <manifest> [version]      writes every number, found on the training recordings
@@ -81,7 +81,7 @@
 #include <unistd.h>
 #include <vector>
 
-namespace dsp = orlumeopto::dsp;
+namespace dsp = eburklangopto::dsp;
 
 namespace
 {
@@ -940,7 +940,7 @@ int main(int argc, char** argv)
     {
         if (argc < 3)
         {
-            std::cerr << "usage: orlumeopto-fit <data/converted> eval|fit [options]\n";
+            std::cerr << "usage: eburklangopto-fit <data/converted> eval|fit [options]\n";
             return 1;
         }
 

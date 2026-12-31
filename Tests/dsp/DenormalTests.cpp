@@ -12,7 +12,7 @@
 //     (FirstOrderSection::state, DcBlocker::x1, DcBlocker::y1) and an exactly 0.0 output:
 //       - emphasis pre and de, High-Nickel (50 Hz, +12 dB) at 96000 x 8 (pole 12.6 Hz:
 //         1 - p ~ 1e-4), and the M6 pre (200 Hz, +18 dB)
-//       - DcBlocker at 1 Hz (Orlume Opto's push-pull stage; the transformers use 2 Hz)
+//       - DcBlocker at 1 Hz (Eburklang Opto's push-pull stage; the transformers use 2 Hz)
 //   * after the flush no state is ever a denormal, and all output samples after the states
 //     reached zero are exactly 0.0
 //   * control: the same High-Nickel scenario WITHOUT flushing does pass through the subnormal
@@ -33,8 +33,8 @@
 #include <string>
 #include <vector>
 
-namespace dsp = orlumeopto::dsp;
-namespace tst = orlumeopto::dsptest;
+namespace dsp = eburklangopto::dsp;
+namespace tst = eburklangopto::dsptest;
 
 namespace
 {

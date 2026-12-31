@@ -28,14 +28,14 @@ namespace
 constexpr double fs = 48000.0;
 constexpr int blockSize = 512;
 
-void set(OrlumeOptoAudioProcessor& processor, const char* id, float value)
+void set(EburklangOptoAudioProcessor& processor, const char* id, float value)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     REQUIRE(p != nullptr);
     p->setValueNotifyingHost(p->convertTo0to1(value));
 }
 
-bool setLayout(OrlumeOptoAudioProcessor& processor, const juce::AudioChannelSet& main,
+bool setLayout(EburklangOptoAudioProcessor& processor, const juce::AudioChannelSet& main,
                const juce::AudioChannelSet& sidechain)
 {
     juce::AudioProcessor::BusesLayout layout;
@@ -57,7 +57,7 @@ float sine(double rmsDbfs, double hz, long n)
 
 /** Runs `seconds` of audio. fill(channel, sampleIndex) gives each input channel (main, then
     sidechain); the output of the last block is left in `last`. */
-void run(OrlumeOptoAudioProcessor& processor, double seconds,
+void run(EburklangOptoAudioProcessor& processor, double seconds,
          const std::function<float(int, long)>& fill, juce::AudioBuffer<float>& last)
 {
     const int channels = processor.getTotalNumInputChannels();
@@ -83,7 +83,7 @@ double rmsDb(const juce::AudioBuffer<float>& buffer, int channel)
 }
 
 /** Gain (dB) from the input RMS to the output RMS of the last block of a steady sine. */
-double steadyGainDb(OrlumeOptoAudioProcessor& processor, double inputRmsDbfs, double seconds = 3.0)
+double steadyGainDb(EburklangOptoAudioProcessor& processor, double inputRmsDbfs, double seconds = 3.0)
 {
     juce::AudioBuffer<float> out;
     run(processor, seconds, [&](int, long n) { return sine(inputRmsDbfs, blockHz, n); }, out);
@@ -311,7 +311,7 @@ TEST_CASE("Stereo Mode: Mid/Side leaves a quiet side alone under a loud mid", "[
 namespace
 {
 /** Runs `seconds` with each channel's input from fill() and returns the whole output. */
-std::vector<std::array<float, 2>> render(OrlumeOptoAudioProcessor& processor, double seconds,
+std::vector<std::array<float, 2>> render(EburklangOptoAudioProcessor& processor, double seconds,
                                          const std::function<float(int, long)>& fill)
 {
     juce::AudioBuffer<float> buffer(2, blockSize);
@@ -606,7 +606,7 @@ TEST_CASE("Bypass and pending oversampling preserve the running release", "[bypa
     {
         CAPTURE(mode);
         FittedProcessor processor;
-        orlumeopto::test::TestPlayHead transport;
+        eburklangopto::test::TestPlayHead transport;
         transport.playing = true;
         processor.setPlayHead(&transport);
         set(processor, "threshold", -30);
@@ -666,7 +666,7 @@ TEST_CASE("Oversampling after a change of Timing goes on with the gain that is h
 
             CAPTURE(before, after);
             std::array<FittedProcessor, 2> processors;
-            std::array<orlumeopto::test::TestPlayHead, 2> transports; // stopped
+            std::array<eburklangopto::test::TestPlayHead, 2> transports; // stopped
             std::array<double, 2> gr{};
 
             for (std::size_t p = 0; p < 2; ++p)
@@ -719,7 +719,7 @@ TEST_CASE("Returning to Linked from Dual Mono or Mid/Side centres gain within 50
         juce::AudioBuffer<float> buffer(2, blockSize);
         run(processor, 1.0, [mode](int ch, long i)
             { return mode == 1 && ch == 1 ? 0.f : sine(-9, blockHz, i); }, buffer);
-        orlumeopto::dsp::GainReductionHistory::Entry entry;
+        eburklangopto::dsp::GainReductionHistory::Entry entry;
         const auto& history = processor.getGainReductionHistory();
         history.readLatest(&entry, 1);
         REQUIRE(entry.grDb[0] - entry.grDb[1] > 20.f);

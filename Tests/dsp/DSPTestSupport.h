@@ -32,7 +32,7 @@
 #include <system_error>
 #include <vector>
 
-namespace orlumeopto::dsptest
+namespace eburklangopto::dsptest
 {
 using Complex = std::complex<double>;
 
@@ -270,4 +270,4 @@ inline std::vector<ShelfModel> shelfModels()
             makeCoreModel("HighNickel80", 50.0, 12.0), makeCoreModel("M6Silicon", 200.0, 18.0)};
 }
 
-} // namespace orlumeopto::dsptest
+} // namespace eburklangopto::dsptest

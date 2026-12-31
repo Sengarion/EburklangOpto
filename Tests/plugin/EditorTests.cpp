@@ -20,14 +20,14 @@
 #include <numbers>
 
 using Catch::Matchers::WithinAbs;
-namespace params = orlumeopto::params;
+namespace params = eburklangopto::params;
 
 namespace
 {
 constexpr double fs = 48000.0;
 constexpr int blockSize = 512;
 
-void set(OrlumeOptoAudioProcessor& processor, const char* id, float value)
+void set(EburklangOptoAudioProcessor& processor, const char* id, float value)
 {
     auto* p = processor.getValueTreeState().getParameter(id);
     REQUIRE(p != nullptr);
@@ -42,7 +42,7 @@ void click(juce::Component& c, juce::Point<float> at)
                              juce::Time::getCurrentTime(), at, juce::Time::getCurrentTime(), 1, false);
     c.mouseDown(e);
 
-    if (auto* editor = c.findParentComponentOfClass<OrlumeOptoAudioProcessorEditor>())
+    if (auto* editor = c.findParentComponentOfClass<EburklangOptoAudioProcessorEditor>())
         editor->getSettingsMenu().mouseDown(e);
 }
 
@@ -53,7 +53,7 @@ void click(juce::Component& c)
 
 /** `seconds` of a stereo 1 kHz sine at `rmsDbfs` through the processor, with the editor's needle
     advanced block by block. */
-void play(OrlumeOptoAudioProcessor& processor, OrlumeOptoAudioProcessorEditor& editor,
+void play(EburklangOptoAudioProcessor& processor, EburklangOptoAudioProcessorEditor& editor,
           double rmsDbfs, double seconds)
 {
     juce::AudioBuffer<float> buffer(processor.getTotalNumInputChannels(), blockSize);
@@ -88,7 +88,7 @@ juce::Component* child(juce::Component& editor, const juce::String& id)
 }
 
 /** On the panel or in the settings menu. */
-juce::Component* control(OrlumeOptoAudioProcessorEditor& editor, const juce::String& id)
+juce::Component* control(EburklangOptoAudioProcessorEditor& editor, const juce::String& id)
 {
     auto* onPanel = child(editor, id);
     return onPanel != nullptr ? onPanel : child(editor.getSettingsMenu(), id);
@@ -101,9 +101,9 @@ TEST_CASE("Every parameter has a control: on the panel, or in the settings menu"
     FittedProcessor processor;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditorAndMakeActive());
     REQUIRE(editor != nullptr);
-    CHECK(editor->getWidth() == OrlumeOptoAudioProcessorEditor::editorWidth);
-    CHECK(editor->getHeight() == OrlumeOptoAudioProcessorEditor::editorHeight);
-    auto& ours = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*editor);
+    CHECK(editor->getWidth() == EburklangOptoAudioProcessorEditor::editorWidth);
+    CHECK(editor->getHeight() == EburklangOptoAudioProcessorEditor::editorHeight);
+    auto& ours = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*editor);
 
     for (const auto* id : params::allIds)
     {
@@ -171,12 +171,12 @@ TEST_CASE("Selectors and toggles drive their parameters", "[editor]")
     CHECK(index(params::stereoMode) == static_cast<int>(params::StereoMode::Mono));
     click(*stereo, stereoCentre);
     CHECK(index(params::stereoMode) == static_cast<int>(params::StereoMode::Linked));
-    const auto stereoTip = dynamic_cast<orlumeopto::ui::RotarySwitch&>(*stereo).getTooltip();
+    const auto stereoTip = dynamic_cast<eburklangopto::ui::RotarySwitch&>(*stereo).getTooltip();
     CHECK(stereoTip.contains("M/S"));
     CHECK(stereoTip.contains("MONO"));
 
     // Timing explains its positions on hover.
-    const auto tip = dynamic_cast<orlumeopto::ui::RotarySwitch&>(*timing).getTooltip();
+    const auto tip = dynamic_cast<eburklangopto::ui::RotarySwitch&>(*timing).getTooltip();
     CHECK(tip.contains("FIXED"));
     CHECK(tip.contains("MANUAL"));
     CHECK(tip.contains("FIX/MAN"));
@@ -184,7 +184,7 @@ TEST_CASE("Selectors and toggles drive their parameters", "[editor]")
 
     // And the controls follow the parameters (host automation).
     set(processor, params::timing, static_cast<float>(params::Timing::Manual));
-    CHECK(dynamic_cast<orlumeopto::ui::RotarySwitch&>(*timing).getIndex() ==
+    CHECK(dynamic_cast<eburklangopto::ui::RotarySwitch&>(*timing).getIndex() ==
           static_cast<int>(params::Timing::Manual));
 }
 
@@ -194,7 +194,7 @@ TEST_CASE("The settings menu opens from the top strip, sets its parameters and c
     juce::ScopedJuceInitialiser_GUI gui;
     FittedProcessor processor;
     std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
-    auto& editor = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*base);
+    auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
     auto& menu = editor.getSettingsMenu();
     auto* button = child(editor, "settings");
     REQUIRE(button != nullptr);
@@ -273,7 +273,7 @@ TEST_CASE("VU meter: 0 VU at -18 dBFS in and out; GR mode rests on 0 VU and fall
     processor.prepareToPlay(fs, blockSize);
     set(processor, params::threshold, 20.0f); // no compression
     std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
-    auto& editor = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*base);
+    auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
 
     // GR mode (the default), no reduction: 0 VU.
     play(processor, editor, -18.0, 1.5);
@@ -304,16 +304,16 @@ TEST_CASE("VU meter: 0 VU at -18 dBFS in and out; GR mode rests on 0 VU and fall
 
 TEST_CASE("Snapshot: the editor at 2x to a PNG (hidden; run by name)", "[.][snapshot]")
 {
-    // ORLUMEOPTO_SNAPSHOT=<path> chooses the file (default: editor.png in the working directory);
-    // ORLUMEOPTO_SNAPSHOT_TIMING=0...3 the Timing position (default Manual).
+    // EBURKLANGOPTO_SNAPSHOT=<path> chooses the file (default: editor.png in the working directory);
+    // EBURKLANGOPTO_SNAPSHOT_TIMING=0...3 the Timing position (default Manual).
     juce::ScopedJuceInitialiser_GUI gui;
     FittedProcessor processor;
     processor.prepareToPlay(fs, blockSize);
     set(processor, params::threshold, -12.0f);
     set(processor, params::timing,
-        juce::SystemStats::getEnvironmentVariable("ORLUMEOPTO_SNAPSHOT_TIMING", "1").getFloatValue());
+        juce::SystemStats::getEnvironmentVariable("EBURKLANGOPTO_SNAPSHOT_TIMING", "1").getFloatValue());
     std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
-    auto& editor = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*base);
+    auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
     play(processor, editor, -10.0, 2.0);
 
     juce::Image image(juce::Image::RGB, editor.getWidth() * 2, editor.getHeight() * 2, true);
@@ -324,7 +324,7 @@ TEST_CASE("Snapshot: the editor at 2x to a PNG (hidden; run by name)", "[.][snap
     }
 
     const auto path = juce::SystemStats::getEnvironmentVariable(
-        "ORLUMEOPTO_SNAPSHOT",
+        "EBURKLANGOPTO_SNAPSHOT",
         juce::File::getCurrentWorkingDirectory().getChildFile("editor.png").getFullPathName());
     const auto write = [](const juce::Image& picture, const juce::File& file)
     {
@@ -338,7 +338,7 @@ TEST_CASE("Snapshot: the editor at 2x to a PNG (hidden; run by name)", "[.][snap
 
     // The settings menu, in a new editor opened while an Oversampling change waits for the
     // transport to stop, at the default Tolerance.
-    orlumeopto::test::TestPlayHead playHead;
+    eburklangopto::test::TestPlayHead playHead;
     playHead.playing = true;
     processor.setPlayHead(&playHead);
     set(processor, params::oversampling, 3.0f);
@@ -346,7 +346,7 @@ TEST_CASE("Snapshot: the editor at 2x to a PNG (hidden; run by name)", "[.][snap
     play(processor, editor, -10.0, 0.1);
     REQUIRE(processor.isOversamplingPending());
     {
-        OrlumeOptoAudioProcessorEditor pending(processor);
+        EburklangOptoAudioProcessorEditor pending(processor);
         pending.getSettingsMenu().setOpen(true);
         juce::Graphics g(image);
         g.addTransform(juce::AffineTransform::scale(2.0f));
@@ -356,7 +356,7 @@ TEST_CASE("Snapshot: the editor at 2x to a PNG (hidden; run by name)", "[.][snap
     write(image, file.getSiblingFile(file.getFileNameWithoutExtension() + "_settings.png"));
 
     // The Timing switch's hover popup, drawn by the editor's look and feel, next to it.
-    auto* timing = dynamic_cast<orlumeopto::ui::RotarySwitch*>(
+    auto* timing = dynamic_cast<eburklangopto::ui::RotarySwitch*>(
         editor.findChildWithID(params::timing));
     REQUIRE(timing != nullptr);
     auto& lookAndFeel = editor.getLookAndFeel();
@@ -374,7 +374,7 @@ TEST_CASE("Snapshot: the editor at 2x to a PNG (hidden; run by name)", "[.][snap
 TEST_CASE("Snapshot: the analysis drawer's two views to PNGs (hidden; run by name)",
           "[.][snapshot]")
 {
-    // ORLUMEOPTO_SNAPSHOT=<path> chooses the base name (default: drawer.png in the working
+    // EBURKLANGOPTO_SNAPSHOT=<path> chooses the base name (default: drawer.png in the working
     // directory); the views go to <base>_harmonics.png and <base>_gr.png. The programme: a 110 Hz
     // and 1.3 kHz pair whose level steps every 0.7 s over 12 s, in Dual Mono with the right
     // channel 8 dB quieter, so both GR lines and the input's level have shape.
@@ -386,7 +386,7 @@ TEST_CASE("Snapshot: the analysis drawer's two views to PNGs (hidden; run by nam
     set(processor, params::stereoMode, static_cast<float>(params::StereoMode::DualMono));
     set(processor, params::gain, 12.0f);
     std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
-    auto& editor = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*base);
+    auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
     editor.getDrawer().setPage(1);
     editor.getDrawer().setOpen(true, false);
 
@@ -414,7 +414,7 @@ TEST_CASE("Snapshot: the analysis drawer's two views to PNGs (hidden; run by nam
     }
 
     const auto path = juce::SystemStats::getEnvironmentVariable(
-        "ORLUMEOPTO_SNAPSHOT",
+        "EBURKLANGOPTO_SNAPSHOT",
         juce::File::getCurrentWorkingDirectory().getChildFile("drawer.png").getFullPathName());
     const juce::File file(path);
     const auto render = [&](const juce::String& suffix)
@@ -446,17 +446,17 @@ TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks th
     juce::ScopedJuceInitialiser_GUI gui;
     FittedProcessor processor;
     processor.prepareToPlay(fs, blockSize);
-    using View = OrlumeOptoAudioProcessor::DrawerView;
+    using View = EburklangOptoAudioProcessor::DrawerView;
 
     {
         std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
-        auto& editor = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*base);
+        auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
         auto& drawer = editor.getDrawer();
         editor.setVisible(true); // getComponentAt() only finds visible components
 
         // Closed: only the tab shows, on the bottom edge, and it takes its own clicks only.
         REQUIRE_FALSE(drawer.isOpen());
-        CHECK(drawer.getBottom() == editor.getHeight() + orlumeopto::ui::AnalysisDrawer::bodyHeight);
+        CHECK(drawer.getBottom() == editor.getHeight() + eburklangopto::ui::AnalysisDrawer::bodyHeight);
         const auto tab = drawer.tabArea() + drawer.getPosition();
         CHECK(tab.getBottom() == editor.getHeight());
         CHECK(editor.getComponentAt(tab.getCentre()) == &drawer);
@@ -479,7 +479,7 @@ TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks th
 
     // A new editor opens as the last one was left.
     std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
-    auto& drawer = dynamic_cast<OrlumeOptoAudioProcessorEditor&>(*base).getDrawer();
+    auto& drawer = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base).getDrawer();
     CHECK(drawer.isOpen());
     CHECK(drawer.getPage() == 2);
 
@@ -491,7 +491,7 @@ TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks th
 
 TEST_CASE("Gain Reduction view: the scale grows at once and shrinks with room to spare")
 {
-    using orlumeopto::ui::GainReductionView;
+    using eburklangopto::ui::GainReductionView;
     CHECK_THAT(GainReductionView::rangeFor(5.0f, 12.0f), WithinAbs(12.0, 0.0));
     CHECK_THAT(GainReductionView::rangeFor(13.0f, 12.0f), WithinAbs(24.0, 0.0));
     CHECK_THAT(GainReductionView::rangeFor(30.0f, 12.0f), WithinAbs(48.0, 0.0));

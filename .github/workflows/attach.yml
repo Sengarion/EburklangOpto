@@ -30,12 +30,12 @@ jobs:
           for workflow in build.yml linux-arm.yml windows-arm.yml; do
             run=$(gh run list --workflow "$workflow" --commit "$COMMIT" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
             [ -n "$run" ] || { echo "$workflow has not passed for $COMMIT"; exit 1; }
-            gh run download "$run" --pattern 'OrlumeOpto-*' --dir "in/$workflow"
+            gh run download "$run" --pattern 'EburklangOpto-*' --dir "in/$workflow"
           done
-          find in -type f -name "OrlumeOpto-$VERSION-*" -exec cp {} files/ \;
+          find in -type f -name "EburklangOpto-$VERSION-*" -exec cp {} files/ \;
           cd files
           for sum in *.sha256; do sha256sum -c "$sum"; done
-          packages=(OrlumeOpto-"$VERSION"-*.zip OrlumeOpto-"$VERSION"-*.tar.gz)
+          packages=(EburklangOpto-"$VERSION"-*.zip EburklangOpto-"$VERSION"-*.tar.gz)
           [ ${#packages[@]} = 5 ] || { echo "expected 5 packages, found ${#packages[@]}"; exit 1; }
           [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" = true ] || { echo "v$VERSION is not a draft"; exit 1; }
           gh release upload "v$VERSION" "${packages[@]}"

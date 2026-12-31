@@ -9,13 +9,13 @@
 
 #include <functional>
 
-/** Orlume Opto parameter IDs, ranges, defaults and the APVTS layout.
+/** Eburklang Opto parameter IDs, ranges, defaults and the APVTS layout.
 
     Never rename an ID, reorder choices or change a version hint after the first real session:
     CLAP hashes the ID strings. Hosts also store choice values in sessions and automation.
     They are frozen since the first public release (docs/ARCHITECTURE.md).
 */
-namespace orlumeopto::params
+namespace eburklangopto::params
 {
 inline constexpr auto inputDrive = "inputDrive";
 inline constexpr auto threshold = "threshold";
@@ -101,7 +101,7 @@ enum class Meter
     Output
 };
 
-using HW = orlumeopto::dsp::HardwareRanges;
+using HW = eburklangopto::dsp::HardwareRanges;
 
 /** Ranges and defaults. Units: dB, dBu, ms, s, %. */
 inline constexpr float inputDriveMinDb = -12.0f;
@@ -195,11 +195,11 @@ inline juce::NormalisableRange<float> logRange(float minValue, float maxValue)
     return {minValue, maxValue,
             [](float start, float end, float position)
             {
-                return static_cast<float>(orlumeopto::dsp::logKnobValue(start, end, position));
+                return static_cast<float>(eburklangopto::dsp::logKnobValue(start, end, position));
             },
             [](float start, float end, float value)
             {
-                return static_cast<float>(orlumeopto::dsp::logKnobPosition(start, end, value));
+                return static_cast<float>(eburklangopto::dsp::logKnobPosition(start, end, value));
             }};
 }
 
@@ -313,4 +313,4 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
 
     return layout;
 }
-} // namespace orlumeopto::params
+} // namespace eburklangopto::params

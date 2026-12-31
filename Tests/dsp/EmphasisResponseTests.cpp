@@ -26,8 +26,8 @@
 #include <cmath>
 #include <vector>
 
-namespace dsp = orlumeopto::dsp;
-namespace tst = orlumeopto::dsptest;
+namespace dsp = eburklangopto::dsp;
+namespace tst = eburklangopto::dsptest;
 
 TEST_CASE("DSP emphasis magnitudes match the analog prototype", "[dsp]")
 {

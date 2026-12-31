@@ -3,7 +3,7 @@
 
 #pragma once
 
-// What the 10 ms envelope error can't see, for orlumeopto-fit:
+// What the 10 ms envelope error can't see, for eburklangopto-fit:
 //
 // - Bass: the gain moves within one cycle of a low note and distorts it. The training material's
 //   loud sine sweep passes 30...130 Hz at 36...37.2 s. Harmonics 2-5 of the hardware's and the
@@ -292,7 +292,7 @@ inline double steadyToneError(double kneeDb, double slopeAtRatio2, double slopeP
 
     for (const auto& s : data)
     {
-        orlumeopto::dsp::GainComputer computer;
+        eburklangopto::dsp::GainComputer computer;
         computer.set(s.thresholdDbu - datasetOffsetDbu, s.ratio, kneeDb, slopeAtRatio2,
                      slopePerRatioStep);
 

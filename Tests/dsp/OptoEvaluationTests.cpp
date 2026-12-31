@@ -10,7 +10,7 @@
 
 #include "fit/OptoReleaseScore.h"
 
-#ifdef ORLUMEOPTO_OPTO_SEARCH
+#ifdef EBURKLANGOPTO_OPTO_SEARCH
     #error "the frozen evaluation must not include the search"
 #endif
 
@@ -124,7 +124,7 @@ TEST_CASE("Frozen evaluation: a manifest survives writing and reading", "[evalua
 TEST_CASE("Frozen evaluation: the manifest in the repository is of the shipped cell", "[evaluation]")
 {
     // Refitting the cell without freezing again would leave the published results of another model.
-    std::ifstream file(ORLUMEOPTO_FROZEN_MANIFEST);
+    std::ifstream file(EBURKLANGOPTO_FROZEN_MANIFEST);
     REQUIRE(file);
     CHECK(optofit::Manifest::read(file).isShippedCell());
 }

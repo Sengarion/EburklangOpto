@@ -18,8 +18,8 @@
 
 using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
-namespace dsp = orlumeopto::dsp;
-namespace test = orlumeopto::dsptest;
+namespace dsp = eburklangopto::dsp;
+namespace test = eburklangopto::dsptest;
 
 namespace
 {
