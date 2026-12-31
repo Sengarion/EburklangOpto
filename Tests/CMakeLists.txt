@@ -18,6 +18,11 @@ target_link_libraries(LustreOptoDSPTests
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
+# The scoring behind the published accuracy figures is tested too (OptoEvaluationTests.cpp).
+target_include_directories(LustreOptoDSPTests PRIVATE "${PROJECT_SOURCE_DIR}/tools")
+target_compile_definitions(LustreOptoDSPTests
+    PRIVATE LUSTREOPTO_FROZEN_MANIFEST="${PROJECT_SOURCE_DIR}/tools/fit/opto2a_frozen.txt")
+
 catch_discover_tests(LustreOptoDSPTests)
 
 # Plugin tests (Tests/plugin/*.cpp) run through the JUCE AudioProcessor.

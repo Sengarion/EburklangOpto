@@ -42,8 +42,12 @@
 //   --loss all|envelope      what `fit` minimises (all needs the train split, 40 s or more)  [all]
 //   --trace ROW FILE         write ROW's frames (t, input dB, measured, model gain dB) as CSV
 //
-//   lustreopto-fit <LA-2A data> opto2a eval|fit|fit-all [rounds] [test]
-//                                    FIX./2A's photocell against the LA-2A recordings: OptoReleaseFit.h
+//   lustreopto-fit <LA-2A data> opto2a <command>    FIX./2A's photocell against the LA-2A recordings
+//     matched [train|test] [rounds]    threshold, ratio and knee matched to the recordings that are scored
+//     fit [rounds] | fit-all [rounds]  fits the cell (training recordings only)
+//     freeze <manifest> [version]      writes every number, found on the training recordings
+//     frozen <manifest> [train|test]   scores with those numbers; nothing is matched or searched
+//                                      (docs/VALIDATION.md, OptoReleaseFit.h, OptoReleaseScore.h)
 
 #include "dsp/Calibration.h"
 #include "dsp/ControlPath.h"
@@ -59,12 +63,15 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <limits>
 #include <fcntl.h>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -248,17 +255,29 @@ Params fromVector(const std::vector<double>& v, dsp::Topology topology)
     return p;
 }
 
+/** The RMS of `count` values; nothing without any: an error nobody measured isn't an error of 0. */
+std::optional<double> rootMean(double sumSquares, double count)
+{
+    return count > 0.0 ? std::optional(std::sqrt(sumSquares / count)) : std::nullopt;
+}
+
+/** The number, or N/A, 7 wide. */
+std::string cell(std::optional<double> value, const char* format = "%7.3f")
+{
+    return value ? optofit::text(value, format) : "    N/A";
+}
+
 struct Score
 {
     double sumSquares = 0.0;
     double sum = 0.0;
     long frames = 0;
 
-    double rms() const
+    std::optional<double> rms() const { return rootMean(sumSquares, static_cast<double>(frames)); }
+    std::optional<double> mean() const
     {
-        return frames > 0 ? std::sqrt(sumSquares / static_cast<double>(frames)) : 0.0;
+        return frames > 0 ? std::optional(sum / static_cast<double>(frames)) : std::nullopt;
     }
-    double mean() const { return frames > 0 ? sum / static_cast<double>(frames) : 0.0; }
 
     // FineScores.h, on the rows at threshold -20 and -30 dBu only.
     double harmonicError = 0.0, harmonicSize = 0.0; ///< sums over the windows, squared, of (%)
@@ -432,7 +451,7 @@ std::vector<Score> evaluateAll(const std::vector<Row>& rows, const Params& p, lo
     return scores;
 }
 
-double totalRms(const std::vector<Score>& scores)
+std::optional<double> totalRms(const std::vector<Score>& scores)
 {
     double ss = 0.0;
     long frames = 0;
@@ -443,7 +462,7 @@ double totalRms(const std::vector<Score>& scores)
         frames += s.frames;
     }
 
-    return frames > 0 ? std::sqrt(ss / static_cast<double>(frames)) : 0.0;
+    return rootMean(ss, static_cast<double>(frames));
 }
 
 //==============================================================================
@@ -455,7 +474,7 @@ struct FineTotals
     double harmonicSize = 0.0;  ///< the hardware's own harmonics, likewise
     double balanced = 0.0;      ///< see below
     std::array<std::array<double, 9>, 4> amounts{}; ///< model H2, hardware H2, model H3, hardware H3
-    double onsetDb = 0.0;       ///< RMS over onsets and bins
+    std::optional<double> onsetDb; ///< RMS over onsets and bins
 };
 
 /** balanced: per attack/release pair the harmonic error over the hardware's own harmonics (plus
@@ -484,7 +503,7 @@ FineTotals fineTotals(const std::vector<Row>& rows, const std::vector<Score>& sc
         bins += scores[i].onsetBins;
     }
 
-    t.onsetDb = bins > 0.0 ? std::sqrt(onset / bins) : 0.0;
+    t.onsetDb = rootMean(onset, bins);
     const double all = std::accumulate(windows.begin(), windows.end(), 0.0);
 
     if (all <= 0.0)
@@ -542,7 +561,10 @@ void printFine(const Params& p, const FineTotals& t)
         }
     }
 
-    std::printf("  onsets, first 30 ms: %.3f dB RMS\n", t.onsetDb);
+    else
+        std::printf("  bass sweep: %s\n", optofit::text(std::nullopt).c_str());
+
+    std::printf("  onsets, first 30 ms: %s\n", optofit::text(t.onsetDb, "%.3f dB RMS").c_str());
 
     if (p.model.topology == dsp::Topology::FeedForward)
         std::printf("  steady tones %.3f dB RMS; slowest release, 10 dB to 0.25 dB: %.2f s\n",
@@ -760,10 +782,10 @@ void printTable(const std::vector<Row>& rows, const std::vector<Score>& scores)
     std::printf("  row  thr dBu  ratio  atk  rel   frames   RMS dB   mean dB\n");
 
     for (std::size_t i = 0; i < rows.size(); ++i)
-        std::printf("  %3d  %6.0f  %5.0f  %3d  %3d  %7ld  %7.3f  %+7.3f\n", rows[i].index,
+        std::printf("  %3d  %6.0f  %5.0f  %3d  %3d  %7ld  %s  %s\n", rows[i].index,
                     rows[i].thresholdDbu, rows[i].ratio, rows[i].attackIndex * 2,
-                    rows[i].releaseIndex * 2, scores[i].frames, scores[i].rms(),
-                    scores[i].mean());
+                    rows[i].releaseIndex * 2, scores[i].frames,
+                    cell(scores[i].rms()).c_str(), cell(scores[i].mean(), "%+7.3f").c_str());
 
     // Per attack x release index: where the timing fits and where it doesn't.
     std::printf("  by attack/release index (RMS dB):\n          rel0    rel2    rel4\n");
@@ -784,11 +806,131 @@ void printTable(const std::vector<Row>& rows, const std::vector<Score>& scores)
                     frames += scores[i].frames;
                 }
 
-            std::printf("  %6.3f", frames > 0 ? std::sqrt(ss / static_cast<double>(frames)) : 0.0);
+            std::printf(" %s", cell(rootMean(ss, static_cast<double>(frames))).c_str());
         }
 
         std::printf("\n");
     }
+}
+
+/** A string value from a flat JSON file as convert.py writes it. */
+std::string jsonString(const std::string& path, const std::string& key)
+{
+    std::ifstream file(path);
+    const std::string all((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    const auto at = all.find("\"" + key + "\": \"");
+    if (at == std::string::npos)
+        return "unknown";
+    const auto start = at + key.size() + 5;
+    return all.substr(start, all.find('"', start) - start);
+}
+
+int runOpto2a(const std::string& root, const std::vector<std::string>& args)
+{
+    const std::string command = args.empty() ? "" : args[0];
+    const bool takesFile = command == "freeze" || command == "frozen";
+    const std::string third = args.size() > 1 ? args[1] : "", fourth = args.size() > 2 ? args[2] : "";
+    const int threads = std::max(2, static_cast<int>(std::thread::hardware_concurrency()) - 2);
+
+    const auto splitOf = [](const std::string& name)
+    {
+        if (name != "train" && name != "test")
+            throw std::runtime_error("opto2a: train or test, not '" + name + "'");
+        return name == "test";
+    };
+    const auto recordings = [&](bool test, const optofit::References* known, optofit::References* measured)
+    {
+        const std::string folder = root + (test ? "/test/" : "/train/");
+        const auto x = mapNpy(folder + "x.npy"), y = mapNpy(folder + "y.npy"), z = mapNpy(folder + "z.npy");
+        if (x.fortranOrder || y.fortranOrder || z.fortranOrder || z.shape.at(1) != 2 || x.shape != y.shape)
+            throw std::runtime_error(folder + ": not the LA-2A recordings as convert.py writes them");
+        const auto stretch = test ? optofit::testStretch : optofit::trainingStretch;
+        return optofit::load(x.data, y.data, z.data, x.shape.at(0), x.shape.at(1), stretch.fromSeconds,
+                             stretch.seconds, !test, known, measured);
+    };
+    const auto printReport = [](const std::vector<optofit::Recording>& all, const optofit::Values& values)
+    {
+        optofit::Manifest m;
+        m.values = values;
+        optofit::report(optofit::evaluateFrozen(all, m));
+    };
+
+    if (takesFile && third.empty())
+        throw std::runtime_error("opto2a " + command + ": which manifest?");
+
+    if (command == "frozen")
+    {
+        const bool test = splitOf(fourth.empty() ? "test" : fourth);
+        std::ifstream file(third);
+        if (!file)
+            throw std::runtime_error("cannot open " + third);
+        const auto manifest = optofit::Manifest::read(file);
+        optofit::References measured{};
+        const auto all = recordings(test, &manifest.references, &measured);
+
+        std::printf("FROZEN: every parameter from %s, found on the training recordings; %s recordings\n",
+                    third.c_str(), test ? "test" : "training");
+        for (const auto& [key, value] : manifest.notes)
+            std::printf("  %s: %s\n", key.c_str(), value.c_str());
+        if (!manifest.isShippedCell())
+            std::puts("  NOTE: the cell in this manifest is not the one in the source code");
+        std::printf("  gain without compression, frozen: %.3f and %.3f dB; in these recordings: %.3f and %.3f dB\n",
+                    optofit::db(manifest.references[0]), optofit::db(manifest.references[1]),
+                    optofit::db(measured[0]), optofit::db(measured[1]));
+        optofit::report(optofit::evaluateFrozen(all, manifest));
+        return 0;
+    }
+
+    const bool fit = command == "fit" || command == "fit-all";
+
+    if (command != "matched" && command != "freeze" && !fit)
+        throw std::runtime_error("opto2a: matched, fit, fit-all, freeze or frozen");
+
+    if (fit && (third == "test" || fourth == "test"))
+        throw std::runtime_error("opto2a: the cell is never fitted to the test recordings");
+
+    const bool test = command == "matched" && !third.empty() && splitOf(third);
+    const std::string roundsText = fit ? third : command == "matched" ? fourth : "";
+    const int rounds = roundsText.empty() ? 10 : std::stoi(roundsText);
+    optofit::References measured{};
+    const auto all = recordings(test, nullptr, &measured);
+
+    std::printf("MATCHED: threshold, ratio and knee%s adjusted to the %s recordings scored here (%d rounds)\n",
+                fit ? " and the cell" : "", test ? "test" : "training", rounds);
+    const auto values = optofit::match(all, fit, command == "fit-all" || test, rounds, threads);
+
+    if (command == "matched")
+        printReport(all, values);
+
+    if (!test)
+        optofit::printRecovery(all, values, threads);
+
+    std::printf("values:");
+    for (const double v : values.v)
+        std::printf(" %.6g", v);
+    std::puts("");
+
+    if (command == "freeze")
+    {
+        optofit::Manifest m;
+        m.values = values;
+        m.references = measured;
+        m.notes["dataset"] = "Optical Dynamic Range Compressors (LA-2A, CL 1B), version 1, DOI 10.34740/kaggle/dsv/8968089";
+        m.notes["file"] = jsonString(root + "/train/index.json", "source") + ", SHA-256 " +
+                          jsonString(root + "/train/index.json", "source_sha256");
+        m.notes["stretch"] = "50 to 108 s of every training recording at Peak Reduction 3 to 10";
+        m.notes["method"] = "positions 4, 5, 7, 8, 10: threshold per position, slope and knee per mode, " +
+                            std::to_string(rounds) + " rounds; then the thresholds of 3, 6, 9, 8 rounds";
+        m.notes["cell"] = "as shipped: dsp::TwoStageOptoParams, fitted to positions 4, 5, 7, 8, 10 of the same stretch";
+        m.notes["version"] = fourth.empty() ? "not given" : fourth;
+        std::ofstream file(third);
+        m.write(file);
+        if (!file.flush())
+            throw std::runtime_error("cannot write " + third);
+        std::printf("written: %s\n", third.c_str());
+    }
+
+    return 0;
 }
 } // namespace
 
@@ -807,15 +949,7 @@ int main(int argc, char** argv)
 
         if (mode == "opto2a")
         {
-            const std::string what = argc > 3 ? argv[3] : "eval";
-            const int rounds = argc > 4 ? std::stoi(argv[4]) : 10;
-            const bool test = argc > 5 && std::string(argv[5]) == "test";
-            const std::string folder = root + (test ? "/test/" : "/train/");
-            const auto x = mapNpy(folder + "x.npy"), y = mapNpy(folder + "y.npy"), z = mapNpy(folder + "z.npy");
-            // Training: music, bass and the two clean drops.
-            auto recordings = optofit::load(x.data, y.data, z.data, x.shape.at(0), x.shape.at(1),
-                                            test ? 0.0 : 50.0, test ? 60.0 : 58.0, !test);
-            return optofit::run(recordings, what != "eval", what == "fit-all" || test, rounds, 14);
+            return runOpto2a(root, std::vector<std::string>(argv + 3, argv + argc));
         }
 
         std::string split = "train";
@@ -924,8 +1058,8 @@ int main(int argc, char** argv)
             const auto p = fromVector(startVector, topology);
             const auto& row = rows.at(static_cast<std::size_t>(traceRow));
             const auto s = evaluateRow(row, p, samples, {}, &out);
-            std::printf("trace of row %d written to %s (RMS %.3f dB)\n", traceRow,
-                        traceFile.c_str(), s.rms());
+            std::printf("trace of row %d written to %s (RMS %s)\n", traceRow,
+                        traceFile.c_str(), optofit::text(s.rms(), "%.3f dB").c_str());
             return 0;
         }
 
@@ -936,7 +1070,7 @@ int main(int argc, char** argv)
             const auto scores = evaluateAll(rows, p, samples, threads, places);
             printTable(rows, scores);
             printFine(p, fineTotals(rows, scores));
-            std::printf("TOTAL RMS %.4f dB\n", totalRms(scores));
+            std::printf("TOTAL RMS %s\n", optofit::text(totalRms(scores)).c_str());
             return 0;
         }
 
@@ -1008,7 +1142,7 @@ int main(int argc, char** argv)
 
             const auto params = fromVector(v, topology);
             const auto scores = evaluateAll(rows, params, samples, threads, places);
-            const double envelope = totalRms(scores);
+            const double envelope = totalRms(scores).value_or(std::numeric_limits<double>::infinity());
 
             if (envelopeOnly)
                 return envelope;
@@ -1023,7 +1157,7 @@ int main(int argc, char** argv)
                 isFeedForward
                     ? 2.0 * std::max(0.0, std::log(5.5 / manualCalibrationSeconds(params)))
                     : 0.0;
-            return std::hypot(std::hypot(envelope, 0.6 * detail.balanced, 0.25 * detail.onsetDb),
+            return std::hypot(std::hypot(envelope, 0.6 * detail.balanced, 0.25 * detail.onsetDb.value_or(0.0)),
                               steady, calibration);
         };
 
@@ -1034,7 +1168,7 @@ int main(int argc, char** argv)
         const auto scores = evaluateAll(rows, p, samples, threads, places);
         printTable(rows, scores);
         printFine(p, fineTotals(rows, scores));
-        std::printf("TOTAL RMS %.4f dB\n", totalRms(scores));
+        std::printf("TOTAL RMS %s\n", optofit::text(totalRms(scores)).c_str());
 
         std::printf("as options:");
 

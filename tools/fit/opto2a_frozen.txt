@@ -1,0 +1,32 @@
+# FIX./2A against the LA-2A recordings: parameters found on the training recordings only.
+# Written by lustreopto-fit <data> opto2a freeze; read by opto2a frozen. See docs/VALIDATION.md.
+note.cell = as shipped: dsp::TwoStageOptoParams, fitted to positions 4, 5, 7, 8, 10 of the same stretch
+note.dataset = Optical Dynamic Range Compressors (LA-2A, CL 1B), version 1, DOI 10.34740/kaggle/dsv/8968089
+note.file = LA2A_analog_train.pickle, SHA-256 ee3507b0fcef0c8383015b898692abfe2c36252c9497b21b23772041326e2abe
+note.method = positions 4, 5, 7, 8, 10: threshold per position, slope and knee per mode, 10 rounds; then the thresholds of 3, 6, 9, 8 rounds
+note.stretch = 50 to 108 s of every training recording at Peak Reduction 3 to 10
+note.version = 0.2.2 + a006918 (photocell), 2026-12-31
+decaySeconds = 0.0078095999999999999
+bound = 17.857600000000001
+boundHalf = 0.16178899999999999
+slowDensity = 13.292299999999999
+slowCapture = 2.7936899999999998
+slowSeconds = 0.49796800000000002
+quickDensity = 25.769100000000002
+quickCapture = 8.1957699999999996
+quickSeconds = 0.028165099999999998
+loopGain = 3.6574399999999998
+slope.compress = 0.70715139570948893
+slope.limit = 0.77314471330204082
+knee.compress = 13.134697416688249
+knee.limit = 14.717873078026019
+threshold.3 = -16.036539062500001
+threshold.4 = -21.73326963574219
+threshold.5 = -26.679038281250001
+threshold.6 = -30.7704953125
+threshold.7 = -36.064073328027341
+threshold.8 = -40.297488865595703
+threshold.9 = -46.092522175781255
+threshold.10 = -49.200328471679683
+reference.compress = 0.45833409320319624
+reference.limit = 0.45102324048770126
