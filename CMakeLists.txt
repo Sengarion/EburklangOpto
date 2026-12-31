@@ -107,11 +107,14 @@ clap_juce_extensions_plugin(TARGET OrlumeOpto
     CLAP_USE_JUCE_PARAMETER_RANGES DISCRETE
     DO_COPY FALSE)
 
-# Ad-hoc sign the whole bundle (as JUCE does for VST3), then install it if asked to.
+# Ad-hoc sign the whole bundles, then install the CLAP if asked to. JUCE writes the VST3's
+# moduleinfo.json after signing it, and signs again only when it installs.
 if (APPLE)
-    add_custom_command(TARGET OrlumeOpto_CLAP POST_BUILD
-        COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:OrlumeOpto_CLAP>"
-        VERBATIM)
+    foreach (format VST3 CLAP)
+        add_custom_command(TARGET OrlumeOpto_${format} POST_BUILD
+            COMMAND xcrun codesign --force --sign - "$<TARGET_BUNDLE_DIR:OrlumeOpto_${format}>"
+            VERBATIM)
+    endforeach()
     if (ORLUMEOPTO_INSTALL)
         set(ORLUMEOPTO_CLAP_INSTALL_DIR "$ENV{HOME}/Library/Audio/Plug-Ins/CLAP")
         add_custom_command(TARGET OrlumeOpto_CLAP POST_BUILD
