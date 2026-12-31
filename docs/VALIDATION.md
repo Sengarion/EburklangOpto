@@ -140,13 +140,13 @@ plugin stays within 0.07 dB of that, at the moment of an onset, and within 0.01 
 The recordings aren't in this repository: see [DATASET_SOURCE.md](DATASET_SOURCE.md).
 
 ```bash
-build/orlumeopto-fit data/converted eval --split test --seconds 61
-build/orlumeopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt
-build/orlumeopto-fit <LA-2A data> opto2a matched test
+build/eburklangopto-fit data/converted eval --split test --seconds 61
+build/eburklangopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt
+build/eburklangopto-fit <LA-2A data> opto2a matched test
 ```
 
 The numbers of the frozen evaluation are made again with:
 
 ```bash
-build/orlumeopto-fit <LA-2A data> opto2a freeze <new manifest> "<version>"
+build/eburklangopto-fit <LA-2A data> opto2a freeze <new manifest> "<version>"
 ```

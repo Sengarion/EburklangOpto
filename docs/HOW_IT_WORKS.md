@@ -1,4 +1,4 @@
-# How Orlume Opto works
+# How Eburklang Opto works
 
 ## Signal path
 

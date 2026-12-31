@@ -1,10 +1,10 @@
-# Orlume Opto
+# Eburklang Opto
 
 A free, open-source optical compressor for macOS, Windows and Linux (VST3 and CLAP), inspired by a classic Danish
 tube opto compressor.
 
-**[Download](https://github.com/Sengarion/OrlumeOpto/releases)** for macOS, Windows and Linux. The
-[wiki](https://github.com/Sengarion/OrlumeOpto/wiki) explains the whole signal path, with the equations.
+**[Download](https://github.com/Sengarion/EburklangOpto/releases)** for macOS, Windows and Linux. The
+[wiki](https://github.com/Sengarion/EburklangOpto/wiki) explains the whole signal path, with the equations.
 
 - **Opto compression fitted to measurements.** The threshold curve and the timing are fitted to public recordings of a real unit.
 - **Tube and transformer colour** from circuit models, with 2x, 4x or 8x oversampling.
@@ -23,13 +23,13 @@ tube opto compressor.
 - **Linux:** x86-64 or ARM64, with glibc 2.35 or later, as in Ubuntu 22.04
 - A host that loads VST3 or CLAP plugins (developed for REAPER)
 
-Orlume Opto is developed and used on an Apple Silicon Mac. The other versions are built and tested
+Eburklang Opto is developed and used on an Apple Silicon Mac. The other versions are built and tested
 automatically, but have had little or no use in real projects. Reports are welcome under Issues.
 
 ## Formerly LustreOpto
 
-Orlume Opto was called LustreOpto before version 0.2.4. It is the same plugin under a new name: projects saved with LustreOpto open with Orlume Opto, with
-their settings. Remove the old files when you upgrade. [Details and steps](docs/BRAND_MIGRATION.md).
+Eburklang Opto was called LustreOpto, and Orlume Opto in version 0.2.4 only. It is the same plugin under a new name: projects saved with either
+open with Eburklang Opto, with their settings. Remove the old files when you upgrade. [Details and steps](docs/BRAND_MIGRATION.md).
 
 ## Build and install
 
@@ -46,11 +46,11 @@ cmake --build build
 ```
 
 - **macOS:** builds for your own Mac's processor and macOS 15 or later. For a build like the download, add `"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
-  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0`. `-DORLUMEOPTO_INSTALL=ON` also copies the plugins to
-  `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`, replacing any Orlume Opto already there.
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0`. `-DEBURKLANGOPTO_INSTALL=ON` also copies the plugins to
+  `~/Library/Audio/Plug-Ins/VST3` and `~/Library/Audio/Plug-Ins/CLAP`, replacing any Eburklang Opto already there.
 - **Windows:** configure in an x64 or, on an ARM computer, an ARM64 developer prompt, and add `-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl`.
 - **Linux:** add `-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++`.
-- Otherwise nothing is installed: the plugins are in `build/OrlumeOpto_artefacts/Release`.
+- Otherwise nothing is installed: the plugins are in `build/EburklangOpto_artefacts/Release`.
 
 Run the tests with:
 
@@ -67,15 +67,20 @@ See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for the model, what is fitted t
 [docs/VALIDATION.md](docs/VALIDATION.md) for how accurate it is and how that was measured. If you want
 to change the code, start with [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the rules it follows, and why.
 
+## The name
+
+*Ebur* comes from the Eburones, the ancient people of the region around Tongeren in Belgium, where the developer has his roots. *Klang* is German for
+sound: he now lives near Mount Rigi, in German-speaking Switzerland. **Belgian roots. Swiss precision.**
+
 ## Licence and credits
 
-Orlume Opto is free software under the [GNU Affero General Public License, version 3](LICENSE.md), without any warranty. If you
+Eburklang Opto is free software under the [GNU Affero General Public License, version 3](LICENSE.md), without any warranty. If you
 distribute it or a modified version, you must offer the source under the same licence.
 
 [CREDITS.md](CREDITS.md) lists the measurements and libraries it builds on.
 
 ## Trademarks
 
-Orlume Opto is an independent project. It is not affiliated with, endorsed by or sponsored by any hardware or plugin manufacturer.
+Eburklang Opto is an independent project. It is not affiliated with, endorsed by or sponsored by any hardware or plugin manufacturer.
 Product names mentioned in the documentation and the source code are trademarks of their owners and only identify the equipment that
 was studied. TUBE-TECH is a registered trademark of Lydkraft ApS. VST is a trademark of Steinberg Media Technologies GmbH.
