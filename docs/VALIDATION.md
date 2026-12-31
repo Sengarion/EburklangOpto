@@ -5,8 +5,8 @@ what none of them can tell.
 
 ## Two kinds of evaluation
 
-- **Frozen.** Every number was found on the training recordings before the test recordings were scored. Nothing is adjusted. This is
-  the independent result.
+- **Frozen.** Every number comes from the training recordings. Nothing is adjusted to the recordings that are scored. This is the
+  independent result.
 - **Matched static characteristics.** The threshold, ratio and knee are adjusted to the very recordings that are scored. The error that
   is left is mostly timing. It answers "is the release right?", but it is too favourable as an overall accuracy.
 
