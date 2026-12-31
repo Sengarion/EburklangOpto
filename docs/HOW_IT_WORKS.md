@@ -24,7 +24,7 @@ Everything from the input transformer to the output transformer, including the d
 | Fixed | 1 ms attack, 50 ms release |
 | Manual | Your Attack and Release |
 | Fix/Man | The stronger of the two above at any moment: fast peaks are caught, the rest follows your settings |
-| Fix/2A | The stronger of Fixed and a two-stage opto release: half the gain reduction is back in 60 ms, then a slow tail that grows the longer and harder it compresses |
+| Fix/2A | The stronger of Fixed and a two-stage opto release: about half the gain reduction is back in 60 ms, then a slow tail. The tail grows during the first second of compression |
 
 ## What is fitted, and what isn't
 
@@ -35,10 +35,10 @@ Everything from the input transformer to the output transformer, including the d
 | Fixed timing | The published times |
 | Frequency response | Published figures, with the top end fitted to the recorded sweeps |
 | Harmonic distortion | Circuit models, calibrated to the published limits |
-| Fix/2A's slow stage | Designed from published figures for classic opto levellers; not fitted to recordings |
+| Fix/2A's two-stage release | A photocell model fitted to recordings of a classic opto leveller (LA-2A), another unit than the rest is fitted to |
 | The 25 units | Designed, plausible component spreads; not measurements of 25 real units |
 
-The recordings cover one unit, in Manual timing with Gain at 0 dB.
+The CL 1B recordings cover one unit, in Manual timing with Gain at 0 dB.
 
 ## Code
 

@@ -1119,9 +1119,9 @@ LustreOptoAudioProcessorEditor::LustreOptoAudioProcessorEditor(LustreOptoAudioPr
         "MANUAL - your Attack and Release only\n"
         "FIX/MAN - your Attack and Release, plus the fixed timing catching peaks\n"
         "FIX/2A - the fixed timing catching peaks, plus a classic two-stage opto release: "
-        "10 ms attack, half the GR back in 60 ms, then a slow tail that grows the longer and "
-        "harder it compresses (fully back in about 0.3 s after a brief peak, 1 s after a phrase, "
-        "6 s after long heavy compression); Attack and Release locked");
+        "about half the GR back in 60 ms, then a slow tail that grows during the first second of "
+        "compression (nearly all back in about 0.5 s after a brief peak, 1.5 s after a phrase); "
+        "Attack and Release locked");
     updateTimingLock();
 
     sourceToggle = std::make_unique<ToggleSwitch>(

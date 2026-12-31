@@ -145,6 +145,36 @@ inline double timeConstantForMarking(const std::array<double, 3>& atPositions, d
     return std::exp(a + t * (b - a));
 }
 
+/** The two-stage opto release of FIX./2A. Not part of the CL 1B: a photocell with traps, whose shape
+    comes from photoconductor theory and whose numbers are fitted (lustreopto-fit, "opto2a") to
+    recordings of a hardware leveling amplifier with a T4 cell (LA-2A), inside this control path.
+    The names of the parts describe the equations; nobody measured them in a cell. */
+struct TwoStageOptoParams
+{
+    /** Free electrons follow the light with this time constant, both ways. */
+    double decaySeconds = 7.8096e-3;
+
+    /** Bound electrons, always in balance with the free ones: bound n / (n + boundHalf). */
+    double bound = 17.8576;
+    double boundHalf = 0.161789;
+
+    /** Three slow traps: how many electrons each holds, how fast they catch them (per second and
+        free electron), and how long the first one keeps them. Each next one keeps them four times
+        as long. */
+    double slowDensity = 13.2923;
+    double slowCapture = 2.79369;
+    double slowSeconds = 0.497968;
+
+    /** One more trap, quick to empty. */
+    double quickDensity = 25.7691;
+    double quickCapture = 8.19577;
+    double quickSeconds = 0.0281651;
+
+    /** The hardware's detector hears the compressed signal: with too much GR its lamp dims, with
+        too little it brightens. dB of light per dB of GR that is missing. */
+    double loopGain = 3.65744;
+};
+
 /** The parts of the model lustreopto-fit adjusts. Defaults are the frozen values. */
 struct ModelParams
 {
@@ -172,6 +202,7 @@ struct ModelParams
     double detectorLowpassHz = DetectorConstants::lowpassHz;
     double detectorNegativeGain = DetectorConstants::negativeGain;
     double releaseKneeDb = TimingFit::releaseKneeDb;
+    TwoStageOptoParams twoStageOpto; ///< FIX./2A only
     Topology topology = Topology::FeedForward;
 
     /** Static curve (GainComputer): knee width and the ratio law, defaults from StaticFit. */
@@ -329,45 +360,18 @@ private:
 using Detector = BasicDetector<double>;
 
 //==============================================================================
-/** The two-stage opto release of FIX./2A. Not part of the CL 1B: it
-    follows the published figures of the classic T4-cell leveling amplifier (LA-2A): attack about
-    10 ms; release about 60 ms for the first 50 %, then a program-dependent tail, complete in
-    0.5...5 s (reissue spec) or 1...15 s (original manual), longer the longer and harder the cell
-    was lit. There is no data to fit, so these are design values checked against those figures
-    (Tests/dsp/TwoStageOptoTests.cpp). */
-struct TwoStageOptoConstants
-{
-    /** One-pole time constant of the attack (the "10 ms average"). */
-    static constexpr double attackSeconds = 0.010;
+/** GR (dB) target in, timed GR (dB) out. In units of the attenuator's conductance (GR = 1 + n as a
+    voltage ratio), with n the free electrons, which conduct:
 
-    /** The fast part's release: half the GR back in exactly this long ("approximately 0.06 s for
-        50 % release"), so its one-pole time constant is this / ln 2. */
-    static constexpr double halfReleaseSeconds = 0.060;
+        lit      = (10^(target / 20) - 1) 10^(loopGain (target - GR) / 20)
+        dM/dt    = (lit - n) / decay - sum_j (c_j n (N_j - s_j) - s_j / t_j)
+        M        = n + bound n / (n + boundHalf)
+        ds_j/dt  = c_j n (N_j - s_j) - s_j / t_j
 
-    /** The memory (the cell's slow, persistent part) settles at this share of the GR... */
-    static constexpr double memoryShare = 0.35;
-
-    /** ...charging with this time constant, so brief peaks leave little of it. */
-    static constexpr double memoryChargeSeconds = 1.0;
-
-    /** The memory's decay time constant runs from min to max with the exposure. */
-    static constexpr double memoryReleaseMinSeconds = 0.5;
-    static constexpr double memoryReleaseMaxSeconds = 3.0;
-
-    /** Exposure (0...1): how long and how hard the cell has been lit. It moves towards
-        GR / exposureFullDb (at most 1), charging and discharging with these time constants. */
-    static constexpr double exposureFullDb = 20.0;
-    static constexpr double exposureChargeSeconds = 5.0;
-    static constexpr double exposureDecaySeconds = 10.0;
-};
-
-/** GR (dB) target in, timed GR (dB) out: the larger of a fast part and a memory.
-    - fast part: one-pole towards the target, attackSeconds up, halfReleaseSeconds / ln 2 down;
-    - memory: towards memoryShare x target, memoryChargeSeconds up, and down with a time constant
-      between memoryReleaseMin and Max set by the exposure.
-    The memory never exceeds memoryShare of the target, so under steady compression the output is
-    the fast part, exactly the target. On release the fast part falls to half in 60 ms, then meets
-    the memory, whose slow decay is the second stage. */
+    A steady target gives exactly the target: every trap then gives back what it catches. When the
+    light goes, the free electrons are gone in some 10 ms, which is the first stage; the traps hand
+    theirs back ever more slowly, which is the second. The longer and brighter the light, the fuller
+    the traps, up to about a second; after that more exposure changes nothing. */
 template <typename T>
 class BasicTwoStageOpto
 {
@@ -375,98 +379,173 @@ public:
     void prepare(double newSampleRate) noexcept
     {
         sampleRate = newSampleRate;
-        setTimeScales(attackScale, releaseScale);
+        updateCoefficients();
         reset();
     }
 
-    /** Multiplies the charging and the discharging time constants (UnitVariations.h); 1 = the
-        design values. */
-    void setTimeScales(double newAttackScale, double newReleaseScale) noexcept
+    void setParams(const TwoStageOptoParams& newParams) noexcept
     {
-        using C = TwoStageOptoConstants;
-        attackScale = newAttackScale;
-        releaseScale = newReleaseScale;
-        attack = onePoleCoefficient(C::attackSeconds * attackScale, sampleRate);
-        fastRelease = onePoleCoefficient(
-            C::halfReleaseSeconds / std::numbers::ln2 * releaseScale, sampleRate);
-        memoryCharge = onePoleCoefficient(C::memoryChargeSeconds * attackScale, sampleRate);
-        exposureCharge = onePoleCoefficient(C::exposureChargeSeconds * attackScale, sampleRate);
-        exposureDecay = onePoleCoefficient(C::exposureDecaySeconds * releaseScale, sampleRate);
+        params = newParams;
+        updateCoefficients();
+        setFree(free);
     }
 
-    void reset() noexcept { fast = memory = exposure = T{}; }
+    /** Multiplies the time the traps take to fill, and the times of the decay (UnitVariations.h);
+        1 = the fitted values. */
+    void setTimeScales(double newAttackScale, double newReleaseScale) noexcept
+    {
+        attackScale = newAttackScale;
+        releaseScale = newReleaseScale;
+        updateCoefficients();
+    }
+
+    /** A dark cell. */
+    void reset() noexcept
+    {
+        setFree(T{});
+        gainReduction = T{};
+
+        for (auto& s : trapped)
+            s = T{};
+    }
+
+    /** As if this GR had been held for long. */
+    void settleAt(T gainReductionDb) noexcept
+    {
+        gainReduction = larger(T{}, gainReductionDb);
+        setFree(dbToGain(gainReduction) - 1.0);
+
+        for (int j = 0; j < traps; ++j)
+            trapped[j] = capacity[j] * catches[j] * free / (catches[j] * free + escapes[j]);
+    }
 
     void flushDenormals() noexcept
     {
-        flushDenormal(fast);
-        flushDenormal(memory);
-        flushDenormal(exposure);
+        flushDenormal(mobile);
+        flushDenormal(free);
+        flushDenormal(gainReduction);
+
+        for (auto& s : trapped)
+            flushDenormal(s);
     }
 
     T process(T targetDb) noexcept
     {
-        using C = TwoStageOptoConstants;
         const T target = larger(T{}, targetDb);
+        const T missing = smaller(larger(params.loopGain * (target - gainReduction), splat<T>(-150.0)),
+                                  splat<T>(brightestDb));
+        const T lit = (dbToGain(target) - 1.0) * dbToGain(missing);
 
-        const T lit = smaller(splat<T>(1.0), target * (1.0 / C::exposureFullDb));
-        exposure += select(lit > exposure, exposureCharge, exposureDecay) * (lit - exposure);
+        // Of the mobile electrons, those that aren't bound are free: the positive root of
+        // M = n + bound n / (n + half), written without cancellation.
+        mobile += arrival * (lit - free);
+        const double half = params.boundHalf;
+        const T beyond = mobile - (params.bound + half);
+        const T size = larger(beyond, -beyond);
+        const T root = size + squareRoot(beyond * beyond + 4.0 * half * mobile);
+        free = select(beyond > T{}, 0.5 * root, 2.0 * half * mobile / (root + 1.0e-300));
 
-        // The decay time changes every sample, so its coefficient is 1 / (tau fs): for
-        // tau fs >= 24000 that is 1 - exp(-1 / (tau fs)) to within about 2e-5 (relative).
-        const T memoryTarget = C::memoryShare * target;
-        const T tau = C::memoryReleaseMinSeconds +
-                      (C::memoryReleaseMaxSeconds - C::memoryReleaseMinSeconds) * exposure;
-        memory = select(memoryTarget > memory, memory + memoryCharge * (memoryTarget - memory),
-                        memory + (memoryTarget - memory) / (tau * releaseScale * sampleRate));
+        T caught{};
 
-        fast += select(target > fast, attack, fastRelease) * (target - fast);
-        return larger(fast, memory);
+        for (int j = 0; j < traps; ++j)
+        {
+            const T net = smaller(catches[j] * free, splat<T>(1.0)) * (capacity[j] - trapped[j]) -
+                          escapes[j] * trapped[j];
+            trapped[j] += net;
+            caught += net;
+        }
+
+        // The traps take from the mobile electrons; the free ones follow along the balance's slope.
+        mobile = larger(mobile - caught, T{});
+        const T inverse = 1.0 / (free + half);
+        free = larger(free - caught / (1.0 + params.bound * half * inverse * inverse), T{});
+        gainReduction = 20.0 * log10Of(1.0 + free);
+        return gainReduction;
     }
 
     void copyHistory(const BasicTwoStageOpto& other) noexcept
     {
-        fast = other.fast;
-        memory = other.memory;
-        exposure = other.exposure;
-    }
+        mobile = other.mobile;
+        free = other.free;
+        gainReduction = other.gainReduction;
 
-    T getMemoryDb() const noexcept { return memory; }
-    T getExposure() const noexcept { return exposure; }
+        for (int j = 0; j < traps; ++j)
+            trapped[j] = other.trapped[j];
+    }
 
     static BasicTwoStageOpto join(const BasicTwoStageOpto<double>& a,
                                   const BasicTwoStageOpto<double>& b) noexcept
     {
         BasicTwoStageOpto o;
         o.sampleRate = a.sampleRate;
-        o.releaseScale = {a.releaseScale, b.releaseScale};
-        o.attack = {a.attack, b.attack};
-        o.fastRelease = {a.fastRelease, b.fastRelease};
-        o.memoryCharge = {a.memoryCharge, b.memoryCharge};
-        o.exposureCharge = {a.exposureCharge, b.exposureCharge};
-        o.exposureDecay = {a.exposureDecay, b.exposureDecay};
-        o.fast = {a.fast, b.fast};
-        o.memory = {a.memory, b.memory};
-        o.exposure = {a.exposure, b.exposure};
+        o.params = a.params;
+        o.arrival = {a.arrival, b.arrival};
+        o.mobile = {a.mobile, b.mobile};
+        o.free = {a.free, b.free};
+        o.gainReduction = {a.gainReduction, b.gainReduction};
+
+        for (int j = 0; j < traps; ++j)
+        {
+            o.capacity[j] = a.capacity[j];
+            o.catches[j] = {a.catches[j], b.catches[j]};
+            o.escapes[j] = {a.escapes[j], b.escapes[j]};
+            o.trapped[j] = {a.trapped[j], b.trapped[j]};
+        }
+
         return o;
     }
 
     void split(BasicTwoStageOpto<double>& channel, std::size_t lane) const noexcept
     {
-        channel.fast = fast[lane];
-        channel.memory = memory[lane];
-        channel.exposure = exposure[lane];
+        channel.mobile = mobile[lane];
+        channel.free = free[lane];
+        channel.gainReduction = gainReduction[lane];
+
+        for (int j = 0; j < traps; ++j)
+            channel.trapped[j] = trapped[j][lane];
     }
 
 private:
     template <typename>
     friend class BasicTwoStageOpto;
 
+    static constexpr int slowTraps = 3, traps = slowTraps + 1;
+
+    /** Most the lamp brightens while GR is missing. */
+    static constexpr double brightestDb = 17.372;
+
+    void updateCoefficients() noexcept
+    {
+        arrival = splat<T>(onePoleCoefficient(params.decaySeconds * releaseScale, sampleRate));
+        double seconds = params.slowSeconds;
+
+        for (int j = 0; j < slowTraps; ++j, seconds *= 4.0)
+            setTrap(j, params.slowDensity, params.slowCapture, seconds);
+
+        setTrap(slowTraps, params.quickDensity, params.quickCapture, params.quickSeconds);
+    }
+
+    void setTrap(int j, double density, double capture, double seconds) noexcept
+    {
+        capacity[j] = density;
+        catches[j] = splat<T>(capture / (attackScale * sampleRate));
+        escapes[j] = splat<T>(onePoleCoefficient(seconds * releaseScale, sampleRate));
+    }
+
+    /** n free electrons, and the bound ones that go with them. */
+    void setFree(T n) noexcept
+    {
+        free = n;
+        mobile = n + params.bound * n / (n + params.boundHalf);
+    }
+
     double sampleRate = 48000.0;
-    double attackScale = 1.0;
-    T releaseScale = splat<T>(1.0);
-    T attack = splat<T>(1.0), fastRelease = splat<T>(1.0), memoryCharge = splat<T>(1.0),
-      exposureCharge = splat<T>(1.0), exposureDecay = splat<T>(1.0);
-    T fast{}, memory{}, exposure{};
+    double attackScale = 1.0, releaseScale = 1.0;
+    TwoStageOptoParams params;
+    T arrival = splat<T>(1.0);
+    double capacity[traps]{};
+    T catches[traps]{}, escapes[traps]{};
+    T mobile{}, free{}, gainReduction{}, trapped[traps]{};
 };
 
 using TwoStageOpto = BasicTwoStageOpto<double>;
@@ -480,7 +559,8 @@ using TwoStageOpto = BasicTwoStageOpto<double>;
     - fast branch: the FIXED times;
     - manual branch: the Attack and Release knobs.
     FIXED outputs the fast branch, MANUAL the manual branch, FIX./MAN. the larger of the two.
-    FIX./2A (not on the CL 1B) is the larger of the fast branch and a third, TwoStageOpto.
+    FIX./2A (not on the CL 1B) is the larger of the fast branch and a third, TwoStageOpto, which
+    follows the fast branch and only runs in that mode.
     Switching modes crossfades the output over 20 ms, so it never steps.
 
     Attack times are one-pole time constants (63 % of a step); release times are the tail's time
@@ -492,13 +572,19 @@ class BasicTimingNetwork
 public:
     static constexpr double switchFadeSeconds = 0.02;
 
+    /** TwoStageOpto answers in milliseconds, so it runs on every n-th sample only, at no less than this
+        rate (Hz). It is the costliest part of the control path, and the attenuator after it smooths
+        the steps. */
+    static constexpr double optoRate = 44100.0;
+
     void prepare(double newSampleRate) noexcept
     {
         sampleRate = newSampleRate;
         setFixedTimes(fixedAttackSeconds, fixedReleaseSeconds);
         setManualTimes(attackSeconds, releaseSeconds);
         fade.setLengthSeconds(switchFadeSeconds, sampleRate);
-        opto.prepare(sampleRate);
+        optoInterval = std::max(1, static_cast<int>(sampleRate / optoRate));
+        opto.prepare(sampleRate / optoInterval);
         reset();
     }
 
@@ -534,15 +620,23 @@ public:
         if (newMode == mode)
             return;
 
+        // TwoStageOpto wasn't running: it takes over what the old mode holds.
+        if (newMode == TimingMode::FixedOpto && !runsOpto())
+            opto.settleAt(optoGr = branch(mode));
+
         previousMode = mode;
         mode = newMode;
         fade.start();
     }
 
+    /** FIX./2A's photocell. */
+    void setOptoParams(const TwoStageOptoParams& params) noexcept { opto.setParams(params); }
+
     /** Empties both branches and ends any crossfade. */
     void reset() noexcept
     {
         fast = manual = optoGr = T{};
+        optoWait = 0;
         opto.reset();
         fade.setLength(fade.getLength());
         previousMode = mode;
@@ -557,10 +651,30 @@ public:
 
     T process(T targetDb) noexcept
     {
+        return runsOpto() ? process<true>(targetDb) : process<false>(targetDb);
+    }
+
+    /** True while TwoStageOpto has to run: in FIX./2A, and while it fades out. */
+    bool runsOpto() const noexcept
+    {
+        return mode == TimingMode::FixedOpto ||
+               (previousMode == TimingMode::FixedOpto && fade.isActive());
+    }
+
+    /** process() for a known runsOpto(), so that a block's loop doesn't carry what it doesn't use. */
+    template <bool withOpto>
+    T process(T targetDb) noexcept
+    {
         fast = step(fast, targetDb, fastAttack, fastRelease);
         manual = step(manual, targetDb, manualAttack, manualRelease);
-        // All branches always run, so a mode switch only crossfades between settled states.
-        optoGr = opto.process(targetDb);
+
+        // The other two always run, so a mode switch only crossfades between settled states.
+        if constexpr (withOpto)
+            if (--optoWait <= 0)
+            {
+                optoWait = optoInterval;
+                optoGr = opto.process(fast);
+            }
 
         const T out = branch(mode);
 
@@ -603,7 +717,15 @@ public:
         t.manualRelease = {a.manualRelease, b.manualRelease};
         t.fast = {a.fast, b.fast};
         t.manual = {a.manual, b.manual};
-        t.opto = BasicTwoStageOpto<T>::join(a.opto, b.opto);
+
+        if (a.runsOpto())
+        {
+            t.optoInterval = a.optoInterval;
+            t.optoWait = a.optoWait;
+            t.optoGr = {a.optoGr, b.optoGr};
+            t.opto = BasicTwoStageOpto<T>::join(a.opto, b.opto);
+        }
+
         return t;
     }
 
@@ -611,8 +733,13 @@ public:
     {
         channel.fast = fast[lane];
         channel.manual = manual[lane];
-        channel.optoGr = optoGr[lane];
-        opto.split(channel.opto, lane);
+
+        if (runsOpto())
+        {
+            channel.optoWait = optoWait;
+            channel.optoGr = optoGr[lane];
+            opto.split(channel.opto, lane);
+        }
     }
 
 private:
@@ -655,6 +782,7 @@ private:
     double attackScale = 1.0, releaseScale = 1.0;
     T fast{}, manual{}, optoGr{};
     BasicTwoStageOpto<T> opto;
+    int optoInterval = 1, optoWait = 0;
     TimingMode mode = TimingMode::Manual, previousMode = TimingMode::Manual;
     LinearCrossfade fade;
 };
@@ -909,6 +1037,8 @@ public:
 
     void setReleaseOffsetVolts(double volts) noexcept { offset = std::max(0.0, volts); }
 
+    void setOptoParams(const TwoStageOptoParams& params) noexcept { opto.setParams(params); }
+
     void setMode(TimingMode newMode) noexcept
     {
         if (newMode == mode)
@@ -943,7 +1073,7 @@ public:
         fast = step(fast, level, fastAttack, fastRelease);
         manual = step(manual, level, manualAttack, manualRelease);
         // All branches always run, so a mode switch only crossfades between settled states.
-        optoVolts = controlForGr(opto.process(grForControl(level)));
+        optoVolts = controlForGr(opto.process(grForControl(fast)));
 
         const double out = select(mode);
 
@@ -1069,6 +1199,7 @@ public:
         for (auto& t : timing)
         {
             t.setReleaseKneeDb(model.releaseKneeDb);
+            t.setOptoParams(model.twoStageOpto);
             t.setFixedTimes(fixedAttack, fixedRelease);
         }
 
@@ -1076,6 +1207,7 @@ public:
         {
             t.setFixedTimes(fixedAttack, fixedRelease);
             t.setReleaseOffsetVolts(model.releaseOffsetVolts);
+            t.setOptoParams(model.twoStageOpto);
         }
 
         // Network topology: the cell law's v0 from the calibration at Ratio 2:1.
@@ -1341,8 +1473,12 @@ public:
             gains[s] = target;
         }
 
-        for (int s = i; s < n; ++s)
-            gains[s] = cell.process(network2.process(gains[s]));
+        if (network2.runsOpto())
+            for (int s = i; s < n; ++s)
+                gains[s] = cell.process(network2.template process<true>(gains[s]));
+        else
+            for (int s = i; s < n; ++s)
+                gains[s] = cell.process(network2.template process<false>(gains[s]));
 
         for (std::size_t lane = 0; lane < static_cast<std::size_t>(maxChannels); ++lane)
         {

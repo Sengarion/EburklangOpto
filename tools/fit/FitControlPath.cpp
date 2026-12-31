@@ -41,12 +41,16 @@
 //   (neg: the rectifier's negative half; rk: the release's knee in dB)
 //   --loss all|envelope      what `fit` minimises (all needs the train split, 40 s or more)  [all]
 //   --trace ROW FILE         write ROW's frames (t, input dB, measured, model gain dB) as CSV
+//
+//   lustreopto-fit <LA-2A data> opto2a eval|fit|fit-all [rounds] [test]
+//                                    FIX./2A's photocell against the LA-2A recordings: OptoReleaseFit.h
 
 #include "dsp/Calibration.h"
 #include "dsp/ControlPath.h"
 #include "dsp/GainComputer.h"
 
 #include "FineScores.h"
+#include "OptoReleaseFit.h"
 
 #include <algorithm>
 #include <array>
@@ -800,6 +804,20 @@ int main(int argc, char** argv)
 
         const std::string root = argv[1];
         const std::string mode = argv[2];
+
+        if (mode == "opto2a")
+        {
+            const std::string what = argc > 3 ? argv[3] : "eval";
+            const int rounds = argc > 4 ? std::stoi(argv[4]) : 10;
+            const bool test = argc > 5 && std::string(argv[5]) == "test";
+            const std::string folder = root + (test ? "/test/" : "/train/");
+            const auto x = mapNpy(folder + "x.npy"), y = mapNpy(folder + "y.npy"), z = mapNpy(folder + "z.npy");
+            // Training: music, bass and the two clean drops.
+            auto recordings = optofit::load(x.data, y.data, z.data, x.shape.at(0), x.shape.at(1),
+                                            test ? 0.0 : 50.0, test ? 60.0 : 58.0, !test);
+            return optofit::run(recordings, what != "eval", what == "fit-all" || test, rounds, 14);
+        }
+
         std::string split = "train";
         double seconds = 40.0;
         int threads = 16, iterations = 800;

@@ -466,6 +466,82 @@ TEST_CASE("FIX./2A ignores the Attack and Release knobs and never holds less tha
     CHECK(grA[at] > 1.0);
 }
 
+TEST_CASE("Switching to FIX./2A takes over the gain reduction without a step", "[controlpath][timing]")
+{
+    // FIX./2A's photocell doesn't run in the other modes. On a steady tone the gain must go from the
+    // old mode's level to the new one's (close by) and never beyond either.
+    for (auto from : {dsp::TimingMode::Manual, dsp::TimingMode::Fixed, dsp::TimingMode::FixedManual})
+    {
+        CAPTURE(static_cast<int>(from));
+        auto s = settings(from, 10.0, 0.5, -30.0, 4.0);
+        auto path = makePath(s);
+        double x = 0.0, gain = 1.0;
+        int n = 0;
+        const auto run = [&](double seconds, double& lowest, double& highest)
+        {
+            for (const int end = n + samples(seconds); n < end; ++n)
+            {
+                x = sine(-10.0, 1000.0, n);
+                path.process(&x, 1, &gain, 1);
+                lowest = std::min(lowest, test::toDb(gain));
+                highest = std::max(highest, test::toDb(gain));
+            }
+        };
+        double unused = 0.0, lowest = 1000.0, highest = -1000.0;
+        run(1.0, unused, unused);
+        run(0.1, lowest, highest);
+        s.timing = dsp::TimingMode::FixedOpto;
+        path.setSettings(s);
+        double lowestDuring = 1000.0, highestDuring = -1000.0;
+        run(2.0, lowestDuring, highestDuring);
+        run(0.1, lowest, highest); // both levels, before and after
+        CHECK(highest - lowest < 1.5);
+        CHECK(highestDuring < highest + 0.05);
+        CHECK(lowestDuring > lowest - 0.05);
+    }
+}
+
+TEST_CASE("FIX./2A releases alike at every processing rate", "[controlpath][timing]")
+{
+    // Its photocell runs on every n-th sample at high rates.
+    const auto left = [](double rate)
+    {
+        dsp::ControlPath path;
+        path.prepare(rate);
+        path.setSettings(settings(dsp::TimingMode::FixedOpto, 1.0, 0.05, -30.0, 4.0));
+        path.reset();
+        std::vector<double> gr;
+        double gain = 1.0;
+
+        for (const auto& [seconds, level] : {std::pair{1.0, 0.3}, std::pair{0.03, 0.0}, std::pair{0.1, 0.0},
+                                             std::pair{0.5, 0.0}, std::pair{1.5, 0.0}})
+        {
+            for (int n = 0; n < static_cast<int>(seconds * rate); ++n)
+            {
+                const double x = level * std::sin(2.0 * std::numbers::pi * 1000.0 * n / rate);
+                path.process(&x, 1, &gain, 1);
+            }
+
+            gr.push_back(-test::toDb(gain));
+        }
+
+        return gr;
+    };
+    const auto at48 = left(48000.0);
+    REQUIRE(at48.front() > 8.0);
+
+    for (const double rate : {44100.0, 88200.0, 96000.0, 176400.0, 192000.0, 384000.0})
+    {
+        const auto gr = left(rate);
+
+        for (std::size_t i = 0; i < gr.size(); ++i)
+        {
+            INFO(rate << " Hz, reading " << i);
+            CHECK_THAT(gr[i], WithinAbs(at48[i], 0.05));
+        }
+    }
+}
+
 TEST_CASE("Service manual's release calibration: 10 dB of GR back to 0 VU in about 10 s",
           "[controlpath][timing]")
 {

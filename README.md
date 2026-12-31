@@ -8,8 +8,8 @@ tube opto compressor.
 
 - **Opto compression fitted to measurements.** The threshold curve and the timing are fitted to public recordings of a real unit.
 - **Tube and transformer colour** from circuit models, with 2x, 4x or 8x oversampling.
-- **Four timing modes:** Fixed, Manual, Fix/Man (your timing plus fast peak catching) and Fix/2A (fast peaks plus a two-stage opto
-  release that slows down the longer and harder it compresses).
+- **Four timing modes:** Fixed, Manual, Fix/Man (your timing plus fast peak catching) and Fix/2A (fast peaks plus the two-stage
+  release of a classic opto leveller, fitted to recordings of one).
 - **Four stereo modes:** Linked, Dual Mono, Mid/Side and Mono. External sidechain and a sidechain low cut.
 - **Every instance is slightly different.** Each one draws two of 25 modelled units, one per channel. Tolerance at 0 % makes them all
   identical.

@@ -8,7 +8,7 @@ The threshold curve and the timing constants were fitted to recordings from:
 > [Kaggle](https://www.kaggle.com/datasets/riccardosimionato/optical-dynamic-range-compressors-la-2a-cl-1b),
 > DOI 10.34740/kaggle/dsv/8968089, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
-Only the two recordings of the CL 1B hardware were used. No audio from the dataset is included here. What was taken from it is a set
+Only the recordings of the hardware were used: the CL 1B's, and for the release of the Fix/2A timing mode the LA-2A's. No audio from the dataset is included here. What was taken from it is a set
 of fitted numbers, in `Source/dsp/GainComputer.h`, `Source/dsp/ControlPath.h` and `Source/dsp/AudioPath.h`. As far as those numbers are
 an adaptation of the dataset, they are licensed under the GNU General Public License, version 3, which Creative Commons lists as a
 [compatible licence](https://creativecommons.org/compatiblelicenses) for CC BY-SA 4.0, and

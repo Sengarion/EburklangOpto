@@ -62,8 +62,10 @@ reduction.
 
 - **Feed-forward detection.** The hardware's detector taps its attenuator network. That network is in the code
   (`Topology::Network`), but it fits the recordings less well: 0.93 dB against 0.82 dB error.
-- **No opto memory in Manual timing.** The recordings show none, so the fitted amount is zero. Fix/2A has a separate two-stage release,
-  which does remember.
+- **No opto memory in Manual timing.** The recordings show none, so the fitted amount is zero. Fix/2A has a photocell of its own
+  (`TwoStageOpto`), fitted to another unit, which does remember.
+- **Fix/2A's photocell runs at 44.1 to 88.2 kHz** at any oversampling, and only while that mode is on. It is the costliest part of the
+  control path and answers in milliseconds. Switching to the mode starts it as if the current gain reduction had been held for long.
 - **Drive doesn't change the compression.** The detector compensates for it.
 - **The transformers' top end is left out without oversampling** at 44.1 and 48 kHz: the pole lies above what the rate can represent.
 
@@ -93,5 +95,17 @@ again, and compare the error on the test part:
 build/lustreopto-fit data/converted eval --split test --seconds 61
 ```
 
-The shipped model scores 0.8183 dB. The original recordings are Python pickles, which can run code when loaded: use only
+The shipped model scores 0.8183 dB.
+
+Fix/2A's photocell is fitted to the LA-2A recordings of the same dataset. Only the release is wanted from them, so the threshold per
+dial position and the ratio and knee per mode are matched first, and the fit leaves dial positions 3, 6 and 9 out:
+
+```bash
+build/lustreopto-fit <LA-2A data> opto2a eval
+```
+
+It scores 0.48 dB at those positions, and 0.40 dB in the moments after the level drops. Don't fit to the test part (add `10 test` to
+score it).
+
+The original recordings are Python pickles, which can run code when loaded: use only
 `tools/dataset/convert.py`, which refuses everything but plain arrays.
