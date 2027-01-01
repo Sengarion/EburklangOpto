@@ -47,7 +47,7 @@ Don't build with `-ffast-math`: the non-finite checks depend on normal floating-
 
 - Filters are designed in Hz at the processing rate, with their frequency at most 0.45 times that rate.
 - The processing rate stays at or below 384 kHz, so at high sample rates a high oversampling choice uses a lower factor.
-- All four oversampling pipelines exist from `prepareToPlay` on; one runs, and during a change two. They use the half-band filters that JUCE designs, and
+- Every oversampling pipeline within that limit exists from `prepareToPlay` on; one runs, and during a change two. They use the half-band filters that JUCE designs, and
   have JUCE's latency.
 - The factor changes only while no audio is processed for a playing transport, because it changes the latency. The envelope carries
   over.
