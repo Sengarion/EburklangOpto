@@ -103,7 +103,7 @@ juce_add_plugin(EburklangOpto
 clap_juce_extensions_plugin(TARGET EburklangOpto
     CLAP_ID "com.holtackers.lustreopto"
     CLAP_FEATURES audio-effect compressor stereo mono
-    CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 16
+    CLAP_PROCESS_EVENTS_RESOLUTION_SAMPLES 1 # larger: events take effect too early (AutomationTimingTest)
     CLAP_USE_JUCE_PARAMETER_RANGES DISCRETE
     DO_COPY FALSE)
 

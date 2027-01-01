@@ -36,6 +36,9 @@ Microsoft's library lowers the alignment, which crashes on Windows only (see `So
 5. A non-finite input sample becomes zero. If the model itself gives a non-finite value, the pipeline resets and that chunk is silent.
    NaN or infinity never reaches the host.
 6. Parameters are read, and meters are written, through atomics.
+   In CLAP, a block is cut at every parameter event, so automation begins at its exact sample (`AutomationTimingTest`). The wrapper's
+   resolution must stay at 1: with a larger one it applies events before their time. In VST3, JUCE takes over the last value of each
+   block at the block's start.
 7. Bypass and channel linking are faded.
 
 Don't build with `-ffast-math`: the non-finite checks depend on normal floating-point rules.

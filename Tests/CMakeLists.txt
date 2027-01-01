@@ -63,15 +63,21 @@ endif()
 # What the host is told about an Oversampling change, on the built CLAP. macOS only: the plugin's
 # timers need the system's main loop, which this small host only runs there.
 if(APPLE)
-    add_executable(OversamplingSwitchTest clap/OversamplingSwitchTest.cpp)
-    target_compile_features(OversamplingSwitchTest PRIVATE cxx_std_20)
-    target_link_libraries(OversamplingSwitchTest
-        PRIVATE
-            clap
-            "-framework CoreFoundation"
-            juce::juce_recommended_warning_flags)
-    add_dependencies(OversamplingSwitchTest EburklangOpto_CLAP)
+    foreach(test OversamplingSwitchTest AutomationTimingTest)
+        add_executable(${test} clap/${test}.cpp)
+        target_compile_features(${test} PRIVATE cxx_std_20)
+        target_link_libraries(${test}
+            PRIVATE
+                clap
+                "-framework CoreFoundation"
+                juce::juce_recommended_warning_flags)
+        add_dependencies(${test} EburklangOpto_CLAP)
+    endforeach()
+
     add_test(NAME "CLAP: Oversampling changes without losing audio"
         COMMAND OversamplingSwitchTest "$<TARGET_FILE:EburklangOpto_CLAP>"
+                "$<TARGET_BUNDLE_DIR:EburklangOpto_CLAP>")
+    add_test(NAME "CLAP: automation takes effect at its sample"
+        COMMAND AutomationTimingTest "$<TARGET_FILE:EburklangOpto_CLAP>"
                 "$<TARGET_BUNDLE_DIR:EburklangOpto_CLAP>")
 endif()
