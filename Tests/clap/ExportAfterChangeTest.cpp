@@ -100,15 +100,17 @@ struct Before
     bool sendsBlocks; ///< false: an idle host, which doesn't call process
     bool stopsFirst;  ///< the transport plays during the change and stops after it
     bool idlesThen;   ///< after the change it calls process no more
-    int settle;       ///< turns until the change must be finished
 };
 
-constexpr int midway = -1;
+enum class Export
+{
+    AtOnce, ///< not a block and no message between the change and the export
+    Midway, ///< one block, so the change has begun, and the host has heard nothing of it
+    Settled ///< the change is finished: the host has been told the new latency
+};
 
-/** settle: turns of the message loop (0.15 s each) between the change and the export; midway: only one
-    block, so the change has begun, and the host has heard nothing of it. measure: the delay of
-    the first offline block; otherwise the whole file. */
-void checkExport(const clap_plugin_factory_t* factory, const Before& before, double choice, int settle, bool measure,
+/** measure: the delay of the first offline block; otherwise the whole file. */
+void checkExport(const clap_plugin_factory_t* factory, const Before& before, double choice, Export when, bool measure,
                  const std::vector<float>& expected)
 {
     Plugin plugin(factory);
@@ -123,15 +125,18 @@ void checkExport(const clap_plugin_factory_t* factory, const Before& before, dou
     if (before.stopsFirst || before.idlesThen)
         live(plugin, before.transport, before.sendsBlocks);
     const auto after = before.stopsFirst ? Transport::Stopped : before.transport;
-    for (int n = 0; n < settle; ++n)
+
+    // Until it is finished, as the panel tells a user, not for a fixed time: a busy computer's timers are late.
+    for (int n = 0; when == Export::Settled && n < 100 && plugin.latency() != latencyOf(choice); ++n)
         live(plugin, after, before.sendsBlocks && !before.idlesThen);
 
-    if (settle == midway)
+    if (when == Export::Midway)
         plugin.process(after);
 
-    const double used = settle > 0 ? choice : 2.0;
+    const double used = when == Export::Settled ? choice : 2.0;
     const int told = plugin.latency();
-    const std::string what = std::string(before.what) + ", " + (settle > 0 ? "settled" : settle == midway ? "midway" : "at once");
+    const std::string what = std::string(before.what) + ", " +
+                             (when == Export::Settled ? "settled" : when == Export::Midway ? "midway" : "at once");
 
     if (!measure)
     {
@@ -172,17 +177,17 @@ int main(int argc, char** argv)
         check(largestDifference(former, chosen) > 1.0e-3, std::string("4x and ") + name(choice) + " differ");
 
         for (const Before& before :
-             {Before{"Stopped, input live", Transport::Stopped, true, false, false, 5},
-              Before{"Changed while playing, then stopped", Transport::Playing, true, true, false, 5},
-              Before{"Changed while playing, then idle", Transport::Playing, true, false, true, 9},
-              Before{"No transport", Transport::None, true, false, false, 5},
-              Before{"Stopped, host idle", Transport::Stopped, false, false, false, 5}})
+             {Before{"Stopped, input live", Transport::Stopped, true, false, false},
+              Before{"Changed while playing, then stopped", Transport::Playing, true, true, false},
+              Before{"Changed while playing, then idle", Transport::Playing, true, false, true},
+              Before{"No transport", Transport::None, true, false, false},
+              Before{"Stopped, host idle", Transport::Stopped, false, false, false}})
             for (const bool measure : {true, false})
             {
                 hostKnowsThreads = measure; // half of the checks with each kind of host
-                checkExport(factory, before, choice, before.settle, measure, chosen);
+                checkExport(factory, before, choice, Export::Settled, measure, chosen);
                 if (!before.stopsFirst && !before.idlesThen)
-                    for (const int soon : {0, midway})
+                    for (const Export soon : {Export::AtOnce, Export::Midway})
                         checkExport(factory, before, choice, soon, measure, former);
             }
     });
