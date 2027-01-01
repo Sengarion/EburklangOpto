@@ -16,6 +16,8 @@ Everything from the input transformer to the output transformer, including the d
 - **Heat** isn't part of the hardware that was studied. It adds colour that follows the gain reduction, and is off by default.
 - **Oversampling** adds 0, 49, 61 or 65 samples of latency (Off, 2x, 4x, 8x), which the host compensates. A change
   takes effect when playback has stopped, never in the middle of it. An input that is monitored live meanwhile goes on without a gap.
+  The panel shows OVERSAMPLING PENDING until the change is finished: let it disappear before you export. An export started sooner is
+  complete and in time, but may be made with the former setting from start to end.
 
 ## Timing modes
 

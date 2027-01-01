@@ -691,7 +691,7 @@ SettingsMenu::SettingsMenu(juce::AudioProcessorValueTreeState& state, MenuButton
 {
     setComponentID("settingsMenu");
 
-    oversampling.setTooltip("Oversampling changes when playback stops (PENDING until then). "
+    oversampling.setTooltip("Oversampling changes when playback stops. Export when PENDING is gone. "
                             "Off has zero latency and more aliasing.");
     addAndMakeVisible(oversampling);
 
