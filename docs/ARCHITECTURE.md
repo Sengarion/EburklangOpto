@@ -10,6 +10,7 @@ For anyone who reads or changes the code. [HOW_IT_WORKS.md](HOW_IT_WORKS.md) des
 | `Source/dsp/` | The model: plain C++20, no JUCE |
 | `Source/` | The plugin around it: parameters, oversampling pipelines, state, interface |
 | `Tests/dsp/`, `Tests/plugin/` | Tests of the model without JUCE, and of the whole plugin |
+| `Tests/tools/` | Tests of `tools/fit/baseline.py`, on made-up figures |
 | `tools/fit/`, `tools/dataset/` | Fitting the model to the recordings |
 | `tools/release/` | Packing, validating and licence notices |
 

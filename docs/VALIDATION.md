@@ -204,14 +204,42 @@ frequency, the known differences, and everything that was tried without success.
 ```bash
 python3 tools/fit/baseline.py check                        # measures again and compares: about 5 seconds
 python3 tools/fit/baseline.py compare -- --set r0=0.0034   # a candidate: what gets better, what gets worse
-python3 tools/fit/baseline.py compare --final              # with the test recordings, once, for a finished candidate
+python3 tools/fit/baseline.py compare --target "first 30 ms after onsets" -- --set r0=0.0034
+python3 tools/fit/baseline.py compare --final --target "first 30 ms after onsets" -- --set r0=0.0034
 ```
 
-A candidate has to improve what it is meant for on recordings it wasn't fitted to, and make nothing else worse. The example makes the
-third harmonic better and the onsets and the timing at another setting worse: that is the trade described above.
+`compare` uses the training recordings only. `--target` names what the candidate is meant to improve, and `--final` is for a finished
+candidate: it uses the test recordings once, and only if the training recordings already show the target improved and nothing worse.
+Each comparison ends with one outcome:
+
+| Outcome | Meaning | Exit code |
+|---|---|---|
+| IMPROVED, confirmed | The target is better on the training and the test recordings, and nothing judged is worse: the candidate meets the rule | 0 |
+| IMPROVED, PROVISIONAL | Better on the training recordings only, or without a target, or in something the test recordings can't show | 6 |
+| UNCHANGED | Nothing is worse, but the target isn't better by more than its margin | 3 |
+| REGRESSED | Something is worse by more than its margin | 1 |
+| INCOMPLETE | Something couldn't be measured, as with the circuit topology. What could be is still shown, for exploring | 4 |
+| INVALID | The figures can't be used: not finite, missing, doubled, or from other recordings | 5 |
+
+The example makes the third harmonic better and the onsets and the timing at another setting worse: that is the trade described above,
+and the outcome is REGRESSED.
+
+Five things that are easily taken for each other:
+
+- **The figures can be reproduced** (`check`): the same model and recordings give the same numbers. That says nothing about how good they are.
+- **Nothing got worse** (UNCHANGED): no measurement moved the wrong way by more than its margin. That isn't an improvement.
+- **An improvement is shown** (IMPROVED): a target named in advance got better and nothing else worse. On the training recordings alone this is
+  provisional, because the model was fitted to them.
+- **The evidence is incomplete** (INCOMPLETE): part of the rule couldn't be checked, so the candidate is neither accepted nor rejected.
+- **Independent hardware confirmation** needs recordings that took no part in fitting or choosing. The test recordings are that for the gain
+  reduction over time and the onsets, of this one unit, and only as long as nobody chooses by them.
 
 For the bass harmonics this has a limit. The test recordings have no loud bass sweep, so an improvement there can't be confirmed
-independently with these recordings. It needs new measurements.
+independently with these recordings: the outcome stays provisional. It needs new measurements. The same goes for the compression curve on
+steady tones, which is judged on the training recordings only.
+
+The margins are chosen, not measured, and the outcome covers only what the script measures: it prints what it doesn't, such as distortion
+limits and aliasing. Its own tests, `Tests/tools/baseline_tests.py`, run on made-up figures and need no recordings.
 
 **Frequency response** is measured separately, on a rendered sweep (the file says how). Without compression the plugin is within 0.02 dB of
 the hardware from 1 to 18 kHz, and 0.06 dB at 20 kHz. At the recordings' highest threshold, 0 dBu, it is up to 0.23 dB lower between 5 and

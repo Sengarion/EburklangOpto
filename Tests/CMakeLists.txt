@@ -50,6 +50,13 @@ target_include_directories(EburklangOptoTests
 
 catch_discover_tests(EburklangOptoTests)
 
+# The script that judges candidates for a better model, on made-up figures: no recordings needed.
+find_package(Python3 3.9 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME "Research baseline: the script's own tests"
+        COMMAND "${Python3_EXECUTABLE}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/baseline_tests.py")
+endif()
+
 # A processor-only test cannot detect a CLAP wrapper returning unconditional success.
 # The validator exits successfully on warnings, so require a passing result explicitly.
 find_program(CLAP_VALIDATOR_EXECUTABLE clap-validator HINTS "$ENV{HOME}/.local/bin")
