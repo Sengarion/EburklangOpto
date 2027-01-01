@@ -19,8 +19,9 @@
 
 namespace eburklangopto::dsp
 {
-/** The Harmonics drawer's samples, mono, at the base rate: the clean signal (the circuit's clean
-    twin) and the residual (what the nonlinear stages add, AudioPath::setAnalysis). */
+/** The Harmonics drawer's samples, one channel (of stereo: the mid, (L+R)/2), at the base rate: the
+    clean signal (the circuit's clean twin) and the residual (what the nonlinear stages add,
+    AudioPath::setAnalysis). */
 class ScopeRing
 {
 public:

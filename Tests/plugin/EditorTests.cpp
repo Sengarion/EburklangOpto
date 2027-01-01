@@ -7,6 +7,7 @@
 // the gain reduction in dB on the VU scale.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "Parameters.h"
@@ -558,6 +559,120 @@ TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks th
     CHECK(base->getHeight() == panelHeight);
     CHECK(processor.drawerView.load() == static_cast<int>(View::Closed));
     CHECK(processor.drawerPage.load() == static_cast<int>(View::GainReduction));
+}
+
+TEST_CASE("Harmonics view: its legend names the signal it shows")
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    FittedProcessor stereo, mono;
+    juce::AudioProcessor::BusesLayout layout;
+    layout.inputBuses.add(juce::AudioChannelSet::mono());
+    layout.inputBuses.add(juce::AudioChannelSet::disabled());
+    layout.outputBuses.add(juce::AudioChannelSet::mono());
+    REQUIRE(mono.setBusesLayout(layout));
+
+    CHECK(eburklangopto::ui::HarmonicsView(stereo).signalName() == "Mid (L+R)/2");
+    CHECK(eburklangopto::ui::HarmonicsView(mono).signalName().isEmpty()); // there is only one signal
+}
+
+TEST_CASE("Analysis drawer: a host that gives it less room leaves the panel usable")
+{
+    // A small screen, a docked window or a host that refuses: the editor asks for the drawer's
+    // height and gets only a part of it, or nothing.
+    juce::ScopedJuceInitialiser_GUI gui;
+    constexpr int width = EburklangOptoAudioProcessorEditor::editorWidth;
+    constexpr int panelHeight = EburklangOptoAudioProcessorEditor::editorHeight;
+    constexpr int full = panelHeight + eburklangopto::ui::AnalysisDrawer::bodyHeight;
+    const int given = GENERATE_COPY(panelHeight, panelHeight + 1, 500, full - 1);
+    INFO("the host gives " << given << " of " << full);
+
+    FittedProcessor processor;
+    processor.prepareToPlay(fs, blockSize);
+    std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
+    auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
+    auto& drawer = editor.getDrawer();
+    editor.setVisible(true);
+    const auto tab = drawer.tabArea() + drawer.getPosition();
+    auto* threshold = editor.findChildWithID(params::threshold);
+    REQUIRE(threshold != nullptr);
+    const auto knob = threshold->getBounds();
+
+    for (int round = 0; round < 3; ++round)
+    {
+        click(drawer, drawer.tabArea().getCentre().toFloat());
+        CHECK(editor.getHeight() == full); // what it asks for
+        editor.setSize(width, given);      // what it gets
+
+        // The panel stays as it was, and the tab can still be clicked.
+        CHECK(drawer.isOpen());
+        CHECK(drawer.tabArea() + drawer.getPosition() == tab);
+        CHECK(threshold->getBounds() == knob);
+        CHECK(editor.getComponentAt(tab.getCentre()) == &drawer);
+        CHECK(editor.getComponentAt(knob.getCentre()) == threshold);
+
+        // Closed again, it asks for the panel's own height.
+        click(drawer, drawer.tabArea().getCentre().toFloat());
+        CHECK_FALSE(drawer.isOpen());
+        CHECK(editor.getHeight() == panelHeight);
+    }
+}
+
+TEST_CASE("Analysis drawer: panel and drawer fill the window at every display scaling")
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    const float scale = GENERATE(1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 3.0f);
+    INFO("scaling " << scale);
+    FittedProcessor processor;
+    processor.prepareToPlay(fs, blockSize);
+    std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
+    auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
+
+    // Drawn over a colour that nothing in the plugin has, so a gap shows.
+    const auto gap = juce::Colour(0xff00ff00);
+    const auto draw = [&]
+    {
+        juce::Image image(juce::Image::RGB, static_cast<int>(static_cast<float>(editor.getWidth()) * scale),
+                          static_cast<int>(static_cast<float>(editor.getHeight()) * scale), false);
+        juce::Graphics g(image);
+        g.fillAll(gap);
+        g.addTransform(juce::AffineTransform::scale(scale));
+        editor.paintEntireComponent(g, true);
+        return image;
+    };
+
+    const auto closed = draw();
+    editor.getDrawer().setOpen(true);
+    const auto harmonics = draw();
+    editor.getDrawer().setPage(2);
+    const auto gainReduction = draw();
+
+    for (const auto* image : {&closed, &harmonics, &gainReduction})
+    {
+        int gaps = 0;
+        const juce::Image::BitmapData pixels(*image, juce::Image::BitmapData::readOnly);
+        for (int y = 0; y < image->getHeight(); ++y)
+            for (int x = 0; x < image->getWidth(); ++x)
+            {
+                const auto c = pixels.getPixelColour(x, y);
+                gaps += c.getGreen() > 200 && c.getRed() < 100 && c.getBlue() < 100 ? 1 : 0;
+            }
+        CHECK(gaps == 0);
+    }
+
+    // Above the tab, opening it changes nothing in the panel.
+    int different = 0;
+    const int rows = static_cast<int>(400.0f * scale);
+    for (int y = 0; y < rows; ++y)
+        for (int x = 0; x < closed.getWidth(); ++x)
+        {
+            // A turned knob's smoothed edge may round one step of 255 the other way.
+            const auto a = closed.getPixelAt(x, y), b = harmonics.getPixelAt(x, y);
+            different += std::abs(a.getRed() - b.getRed()) > 1 || std::abs(a.getGreen() - b.getGreen()) > 1 ||
+                                 std::abs(a.getBlue() - b.getBlue()) > 1
+                             ? 1
+                             : 0;
+        }
+    CHECK(different == 0);
 }
 
 TEST_CASE("Gain Reduction view: the scale grows at once and shrinks with room to spare")

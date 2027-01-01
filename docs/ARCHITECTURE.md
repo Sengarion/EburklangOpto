@@ -64,8 +64,12 @@ Don't build with `-ffast-math`: the non-finite checks depend on normal floating-
   applies and is reported at once (`TransitionTests`, `OfflineRenderTest`).
   After a change in an open project, an export has the new factor once the change is finished, and the former one throughout if it
   starts before that (`ExportAfterChangeTest`).
-- `tools/hosts/reaper_check.py` checks the finished plugins inside REAPER on macOS (offline renders, reopened projects, automation,
-  bypass, sample rates), with REAPER settings of its own.
+- The smoothed controls start at the first block's values. What a host sets or loads between preparing the plugin and its first block
+  therefore counts from the first sample, instead of gliding there from the former values (`TransitionTests`).
+- `tools/hosts/reaper_check.py` checks the finished plugins inside REAPER on macOS, with REAPER settings of its own: offline renders,
+  reopened projects, automation, bypass and sample rates. A reopened project must render the same file (difference at most -140 dB),
+  with the audio device running and closed. An automated gain step must land at its own sample in CLAP (filter ringing and 4 samples of
+  tolerance allowed), and at the start of the host's block in VST3.
 - If the host stops calling, the next block starts on the new factor at once. It counts as stopped after two of its longest blocks and
   0.1 seconds more, or a whole second more when the last block was still playing: a host that works ahead can be quiet for a while in
   the middle of playback.

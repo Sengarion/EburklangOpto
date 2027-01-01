@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 -- Runs inside REAPER, started by reaper_check.py: builds one project per line of jobs.txt, renders it offline.
--- A line: name|format|rate|input|instances|parameter=value,...|parameter@seconds=value,...|bypass (0, 1)|again (0, 1)|wait
+-- A line: name|format|rate|input|instances|parameter=value,...|parameter@seconds=value,...|bypass (0, 1)|again (0, 1)|wait|device (0, 1)
 -- again: the project is saved, closed, opened and rendered once more as <name>-again.
+-- device: 0 closes REAPER's audio device first. Then nothing has run the plugin before the render, which starts with its first block.
 -- wait: seconds between the last change and the render, in which REAPER runs on as it does for a user. 0: renders at once.
 
 local folder = os.getenv("OPTO_CHECK")
@@ -31,6 +32,7 @@ local function render(name, rate)
   reaper.GetSetProjectInfo_String(0, "RENDER_FILE", folder, true)
   reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", name, true)
   reaper.GetSetProjectInfo_String(0, "RENDER_FORMAT", "ZXZhdyAAAA==", true) -- WAV, 32-bit float
+  reaper.Main_OnCommand(40101, 0) -- all media online
   reaper.Main_OnCommand(42230, 0) -- render with these settings, close the window
 end
 
@@ -47,6 +49,13 @@ local function run(line)
   reaper.Main_openProject("noprompt:" .. folder .. "/empty.rpp")
   reaper.GetSetProjectInfo(0, "PROJECT_SRATE", rate, true)
   reaper.GetSetProjectInfo(0, "PROJECT_SRATE_USE", 1, true)
+
+  if f[11] == "0" then
+    reaper.Audio_Quit()
+  else -- a render stops it, and REAPER starts it again in its own time
+    local latest = reaper.time_precise() + 2
+    while reaper.Audio_IsRunning() == 0 and reaper.time_precise() < latest do wait(0.05) end
+  end
 
   for t = 0, instances - 1 do
     reaper.InsertTrackAtIndex(t, false)
@@ -77,6 +86,7 @@ local function run(line)
   end
 
   if tonumber(f[10]) > 0 then wait(tonumber(f[10])) end
+  say("device " .. reaper.Audio_IsRunning() .. " " .. name)
   render(name, rate)
 
   if f[9] == "1" then

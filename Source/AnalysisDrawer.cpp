@@ -52,6 +52,17 @@ struct LegendWriter
 
         x -= 16.0f;
     }
+
+    /** Words without a colour, left of the keys. */
+    void note(const juce::String& text)
+    {
+        const float width = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), text) + 4.0f;
+        x -= width;
+        g.setColour(legendDim);
+        g.drawText(text, juce::Rectangle<float>(x, 6.0f, width, 16.0f),
+                   juce::Justification::centredRight, false);
+        x -= 20.0f;
+    }
 };
 
 juce::String hzLabel(double hz)
@@ -119,6 +130,12 @@ void HarmonicsView::setRunning(bool running)
     }
 
     repaint();
+}
+
+juce::String HarmonicsView::signalName() const
+{
+    // recordScope() averages the channels, after the way back from mid and side.
+    return processor.getMainBusNumInputChannels() > 1 ? "Mid (L+R)/2" : "";
 }
 
 void HarmonicsView::updateNow()
@@ -269,6 +286,7 @@ void HarmonicsView::paint(juce::Graphics& g)
         LegendWriter keys{gg, r.getRight()};
         keys.key("added by the circuit", amber);
         keys.key("clean", greyLine);
+        keys.note(signalName());
 
         // Grid: every 20 dB; decades and their 2 and 5 steps.
         gg.setFont(legendFont(8.5f, false));
@@ -693,7 +711,8 @@ juce::String AnalysisDrawer::getTooltip()
         return "HARMONICS - what the transformers and valves add (amber) next to the same signal "
                "through a clean, linear copy of the circuit (grey), both at the circuit's output, "
                "before Mix, Output and Level Match. Drive, Gain, the gain reduction and Heat "
-               "change it; filtering and the gain riding itself are not in it";
+               "change it. Harmonics made by the gain's own movement are in the grey curve. On a stereo "
+               "track both show the mid signal, (L+R)/2: what is only in the sides cancels out";
 
     if (isOpen() && pageArea(1).contains(mouse))
         return "GAIN REDUCTION - the last 10 seconds of gain reduction, over the input's level; "

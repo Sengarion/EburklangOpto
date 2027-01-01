@@ -160,6 +160,145 @@ TEST_CASE("The unit pool ignores pairs that can't exist, and never owes a unit",
         pool.release(pair);
 }
 
+namespace
+{
+constexpr int numUnits = eburklangopto::dsp::UnitVariations::count;
+
+/** How many of these pairs hold a unit. */
+int timesIn(const std::vector<UnitPair>& pairs, int unit)
+{
+    int times = 0;
+    for (const auto pair : pairs)
+        times += (pair.first == unit) + (pair.second == unit);
+    return times;
+}
+
+bool shareAUnit(UnitPair a, UnitPair b)
+{
+    return a.first == b.first || a.first == b.second || a.second == b.first || a.second == b.second;
+}
+
+/** The pool's count of every unit is what the pairs given to it and not returned add up to. */
+void checkAccounts(const UnitPool& pool, const std::vector<UnitPair>& open)
+{
+    for (int unit = 0; unit < numUnits; ++unit)
+        CHECK(pool.holdersOf(unit) == timesIn(open, unit));
+}
+} // namespace
+
+TEST_CASE("A redraw gives neither former unit, even when they are the least used", "[units][redraw]")
+{
+    // Every other unit is held twice, these two once: the least used units are the former pair.
+    UnitPool pool(1);
+    pool.hold({0, 1});
+    for (int twice = 0; twice < 2; ++twice)
+    {
+        for (int unit = 2; unit < 24; unit += 2)
+            pool.hold({unit, unit + 1});
+    }
+    pool.hold({24, 2});
+    pool.hold({24, 3});
+
+    const auto next = pool.redraw({0, 1});
+    REQUIRE(next.isValid());
+    CHECK_FALSE(shareAUnit(next, {0, 1}));
+    CHECK(pool.holdersOf(0) == 0);
+    CHECK(pool.holdersOf(1) == 0);
+}
+
+TEST_CASE("Redraws among 1, 12, 13 and 25 instances", "[units][redraw]")
+{
+    for (const int instances : {1, 12, 13, 25})
+        for (const int seed : {1, 2, 3, 4})
+        {
+            INFO(instances << " instances, seed " << seed);
+            UnitPool pool(seed);
+            std::vector<UnitPair> open;
+            for (int i = 0; i < instances; ++i)
+                open.push_back(pool.draw());
+            checkAccounts(pool, open);
+
+            for (int i = 0; i < 20 * instances; ++i)
+            {
+                auto& pair = open[static_cast<std::size_t>(i % instances)];
+                const auto old = pair;
+                const auto before = open;
+                pair = pool.redraw(old);
+                REQUIRE(pair.isValid());
+                REQUIRE_FALSE(shareAUnit(pair, old));
+
+                // Both are from the least used of the 23 others: the second may have one holder
+                // more than the first only if a single unit had the fewest.
+                std::vector<int> uses;
+                for (int unit = 0; unit < numUnits; ++unit)
+                    if (unit != old.first && unit != old.second)
+                        uses.push_back(timesIn(before, unit));
+                std::sort(uses.begin(), uses.end());
+                REQUIRE(timesIn(before, pair.first) == uses[0]);
+                REQUIRE(timesIn(before, pair.second) == uses[1]);
+            }
+
+            checkAccounts(pool, open);
+
+            for (const auto pair : open)
+                pool.release(pair);
+            checkAccounts(pool, {});
+        }
+}
+
+TEST_CASE("Redraw after copies and recalls: each instance gives back only its own hold", "[units][redraw]")
+{
+    // An original and three copies of it hold the same pair, as after duplicating a track.
+    UnitPool pool(5);
+    const UnitPair original{6, 18};
+    std::vector<UnitPair> open(4, original);
+    for (const auto pair : open)
+        pool.hold(pair);
+
+    for (std::size_t copy = 1; copy < open.size(); ++copy)
+    {
+        open[copy] = pool.redraw(open[copy]);
+        for (std::size_t other = 0; other < copy; ++other)
+            CHECK_FALSE(shareAUnit(open[copy], open[other])); // there are enough free ones
+        checkAccounts(pool, open);
+    }
+
+    // A pair that can't exist is not taken back, and the draw still works.
+    open.push_back(pool.redraw({3, 3}));
+    CHECK(open.back().isValid());
+    checkAccounts(pool, open);
+}
+
+TEST_CASE("Twelve open plugins: REDRAW never keeps a unit; recall gives the saved ones back", "[units][redraw][state]")
+{
+    std::vector<std::unique_ptr<Processor>> open;
+    for (int i = 0; i < 12; ++i)
+        open.push_back(std::make_unique<Processor>());
+
+    // The review's measurement: 240 redraws, the original pair loaded again after each.
+    auto& plugin = *open.front();
+    const auto original = plugin.getUnits();
+    juce::MemoryBlock saved;
+    plugin.getStateInformation(saved);
+    int kept = 0;
+    for (int i = 0; i < 240; ++i)
+    {
+        plugin.redrawUnits();
+        kept += shareAUnit(plugin.getUnits(), original) ? 1 : 0;
+        plugin.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+        REQUIRE(plugin.getUnits() == original);
+    }
+    CHECK(kept == 0);
+
+    // A copy has the original's units whoever holds them, and its own redraw leaves the original alone.
+    Processor copy;
+    copy.setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+    CHECK(copy.getUnits() == original);
+    copy.redrawUnits();
+    CHECK_FALSE(shareAUnit(copy.getUnits(), original));
+    CHECK(plugin.getUnits() == original);
+}
+
 TEST_CASE("The draw is random: a lone instance gets many different pairs", "[units]")
 {
     // 40 draws from 600 ordered pairs. Fewer than 20 different ones is all but impossible.

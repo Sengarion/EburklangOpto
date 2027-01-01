@@ -7,6 +7,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
 #include <array>
 
 /** Deals the 25 units (dsp/UnitVariations.h) to the plugin instances in this process. A new instance
@@ -16,6 +17,9 @@ class UnitPool
 {
 public:
     using UnitPair = eburklangopto::dsp::UnitPair;
+
+    /** For tests: a pool of its own with a repeatable order. The plugin uses get(). */
+    explicit UnitPool(juce::int64 seed) : random(seed) {}
 
     static UnitPool& get()
     {
@@ -27,9 +31,17 @@ public:
     UnitPair draw()
     {
         const juce::ScopedLock guard(lock);
-        UnitPair pair;
-        pair.first = drawOne(-1);
-        pair.second = drawOne(pair.first);
+        return drawPair({none, none});
+    }
+
+    /** Takes the caller's pair back and deals it two others. Neither former unit comes up again, however
+        few instances hold it: with 12 or more open, the new pair may share a unit with another
+        instance instead. */
+    UnitPair redraw(UnitPair old)
+    {
+        const juce::ScopedLock guard(lock);
+        const auto pair = drawPair(old);
+        giveBack(old);
         return pair;
     }
 
@@ -46,20 +58,43 @@ public:
 
     void release(UnitPair pair)
     {
+        const juce::ScopedLock guard(lock);
+        giveBack(pair);
+    }
+
+    /** How many open instances' channels have this unit. */
+    int holdersOf(int unit) const
+    {
+        const juce::ScopedLock guard(lock);
+        return holders[static_cast<std::size_t>(unit)];
+    }
+
+private:
+    static constexpr int none = -1;
+
+    UnitPool() { random.setSeedRandomly(); }
+
+    // These three expect the lock to be held.
+    UnitPair drawPair(UnitPair excluded)
+    {
+        UnitPair pair;
+        pair.first = drawOne({excluded.first, excluded.second, none});
+        pair.second = drawOne({excluded.first, excluded.second, pair.first});
+        return pair;
+    }
+
+    void giveBack(UnitPair pair)
+    {
         if (!pair.isValid())
             return;
-
-        const juce::ScopedLock guard(lock);
 
         for (const int unit : {pair.first, pair.second})
             if (auto& held = holders[static_cast<std::size_t>(unit)]; held > 0)
                 --held;
     }
 
-private:
-    UnitPool() { random.setSeedRandomly(); }
-
-    int drawOne(int excluded)
+    /** One of the units with the fewest holders, apart from the excluded ones. */
+    int drawOne(const std::array<int, 3>& excluded)
     {
         std::array<int, eburklangopto::dsp::UnitVariations::count> candidates{};
         int found = 0, fewest = 0;
@@ -68,7 +103,8 @@ private:
         {
             const int held = holders[static_cast<std::size_t>(unit)];
 
-            if (unit == excluded || (found > 0 && held > fewest))
+            if (std::find(excluded.begin(), excluded.end(), unit) != excluded.end() ||
+                (found > 0 && held > fewest))
                 continue;
 
             if (found == 0 || held < fewest)

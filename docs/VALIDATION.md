@@ -108,8 +108,9 @@ Mean harmonics between 30 and 130 Hz on the training recordings' loud sweep, in 
 | Middle / middle | 0.55 | 0.36 | 1.22 | 0.47 |
 | Middle / slowest | 0.14 | 0.02 | 0.16 | 0.13 |
 
-With the slowest Release the hardware makes only 0.14 to 0.16 % on the same signal. So the missing harmonics come from the gain moving
-within each cycle, not from tubes or transformers, and adding harmonics there would be wrong.
+With the slowest Release the hardware makes only 0.14 to 0.16 % on the same signal. That is strong evidence that the missing harmonics
+come from the gain moving within each cycle, not from the tubes or transformers by themselves, so a fixed amount of added harmonics
+would be wrong. It isn't proof: see [what this leaves open](#what-this-leaves-open).
 
 No single constant closes the gaps. Each was changed by about 20 %:
 
@@ -157,12 +158,42 @@ the error of the first 30 ms after onsets:
 | Slowest / middle | 0.21 | 0.13 | 0.13 | 0.44 | 0.21 | 0.04 | 0.08 dB | 2.30 dB |
 | Slowest / slowest | 0.15 | 0.13 | 0.13 | 0.13 | 0.03 | 0.02 | 0.01 dB | 1.38 dB |
 
-The hardware's gain can't be held, but its slowest Release comes close, and there its second harmonic is the model's. So the tubes and
-transformers aren't what is missing: the gain has to move differently within the cycle. The hardware's third harmonic has a floor of
+The hardware's gain can't be held, but its slowest Release comes close, and there its second harmonic is the model's. So the most likely
+cause is that the gain moves differently within the cycle. The hardware's third harmonic has a floor of
 about 0.14 % that the model lacks (0.02 %). The setting with the largest gap in the third harmonic, middle / fastest, also has the
 largest onset error, so a change there has to be judged by both. These are training recordings; no constant was changed.
 
 The live figures differ from the first table by up to 0.05 points because that one leaves the tubes and transformers out.
+
+### Size, phase, onsets and recovery together
+
+The same command also compares the live model with the hardware in phase and over time. Phase is the harmonic's phase against the
+fundamental, model minus hardware. Miss is what is left when the model's harmonic is subtracted from the hardware's with its phase, in %
+of the fundamental. Recovery covers the 10 ms frames at least 6 dB below the loudest of the half second before.
+
+| Attack / Release | Second: phase | miss | Third: phase | miss | Onsets | Recovery, RMS | Recovery, mean |
+|---|---|---|---|---|---|---|---|
+| Fastest / fastest | −6° | 0.70 | −19° | 2.22 | 2.48 dB | 1.41 dB | +0.27 dB |
+| Fastest / middle | −5° | 0.59 | −6° | 0.31 | 2.17 dB | 2.00 dB | +0.21 dB |
+| Fastest / slowest | −8° | 0.09 | +15° | 0.13 | 1.80 dB | 1.72 dB | −0.76 dB |
+| Middle / fastest | −6° | 0.61 | −34° | 3.46 | 3.86 dB | 1.17 dB | +0.15 dB |
+| Middle / middle | −20° | 0.96 | −39° | 0.48 | 1.83 dB | 1.61 dB | +0.32 dB |
+| Middle / slowest | −7° | 0.10 | +8° | 0.13 | 1.11 dB | 1.39 dB | −0.43 dB |
+| Slowest / fastest | −14° | 0.13 | −27° | 0.46 | 2.65 dB | 1.15 dB | −0.44 dB |
+| Slowest / middle | −15° | 0.16 | −19° | 0.33 | 2.30 dB | 1.29 dB | −0.12 dB |
+| Slowest / slowest | −5° | 0.08 | +50° | 0.13 | 1.38 dB | 1.34 dB | +0.53 dB |
+
+At middle / fastest the sizes alone (4.39 and 3.28 %) make the third harmonic look about 1.1 points short. With its phase, 34° off, the
+miss is 3.5 points. Raising the harmonic to the right size would therefore not make the waveform right. Recovery at that setting is among
+the best, while its onsets are the worst, so the difference is more likely in how the gain falls than in how it returns. At the slowest
+Release the third harmonic is so small that its phase says little.
+
+### What this leaves open
+
+The recordings hold only the input and output of the whole unit. Comparing with the slowest Release tests the stages that act on the audio
+while the gain stands still. It can't test a stage that works only while the gain moves, such as control voltage leaking into the audio,
+or a supply or stage loaded differently during gain changes. Such effects would look like gain movement here, and haven't been excluded.
+A change to the detector would have to improve size, phase, onsets and recovery together, and none tried so far does.
 
 ## Numerical accuracy of the photocell
 

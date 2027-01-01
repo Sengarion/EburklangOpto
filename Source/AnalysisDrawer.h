@@ -20,7 +20,8 @@ namespace eburklangopto::ui
 /** Harmonics: live spectra of the clean signal (grey: a clean, linear twin of the circuit) and of
     what the circuit adds to it (amber: the circuit's output minus that twin), both at the
     circuit's output, before Mix, Output Trim and Level Match (EburklangOptoAudioProcessor's
-    analysis). Only what changes the drive moves them: Drive, Gain, the gain reduction, Heat.
+    analysis). On a stereo track both are the mid signal, (L+R)/2, and the legend says so: what the
+    two channels have in opposite polarity cancels out. Only what changes the drive moves them: Drive, Gain, the gain reduction, Heat.
     Ported from Eburklang TX's Harmonics drawer.
 
     Level: 0 dB = a full-scale sine. Each point is the power in a 1/12-octave band around it
@@ -37,6 +38,9 @@ public:
 
     /** Fills the curves from the ring as it is now (no smoothing); for snapshots and tests. */
     void updateNow();
+
+    /** Which signal the curves show, for the legend; empty on a mono track. */
+    juce::String signalName() const;
 
     static constexpr int numPoints = 320;
     static constexpr float minDb = -100.0f, maxDb = 6.0f;

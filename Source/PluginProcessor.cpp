@@ -133,10 +133,7 @@ void EburklangOptoAudioProcessor::setUnits(dsp::UnitPair pair) noexcept
 
 void EburklangOptoAudioProcessor::redrawUnits()
 {
-    // Drawn before the old pair goes back, so it can't come up again while others are free.
-    const auto old = getUnits();
-    setUnits(UnitPool::get().draw());
-    UnitPool::get().release(old);
+    setUnits(UnitPool::get().redraw(getUnits()));
     updateHostDisplay(juce::AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));
 }
 
@@ -561,7 +558,9 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
     if (buffer.getNumSamples() == 0 || !active().built)
         return;
 
-    if (resetPending.load(std::memory_order_relaxed))
+    // Before the first block there is nothing to glide from. Hosts prepare the plugin and then load the
+    // project or set its controls, so start at the values of now, not at those of prepareToPlay().
+    if (resetPending.load(std::memory_order_relaxed) || firstBlock)
         resetState();
 
     // A playing transport or an offline render is audio in flight: oversampling waits for it. So is

@@ -475,16 +475,75 @@ std::optional<double> totalRms(const std::vector<Score>& scores)
 //==============================================================================
 // "bass": where the sweep's harmonics come from. The same recordings twice through the plugin's own
 // tubes and transformers: with the gain as the detector moves it, and with its movement within a
-// cycle taken out. What the second still has isn't made by the gain.
+// cycle taken out. What the second still has isn't made by the gain's movement in this model. It says
+// nothing about hardware stages that act only while the gain moves (docs/VALIDATION.md).
 
 struct BassSums
 {
     std::array<double, 2> hardware{}, live{}, held{}; ///< H2 and H3, %
+    std::array<fine::Complex, 2> turn{};              ///< live over hardware, by size: its angle is the phase error
+    std::array<double, 2> miss{};                     ///< what is left of the hardware's once the model's is taken off, %^2
     double ripple = 0.0;                              ///< of the live gain, dB peak to peak
     int windows = 0;
     double onsetError = 0.0;
     int onsetBins = 0;
+    double recoveryError = 0.0, recoverySum = 0.0; ///< dB^2 and dB, model minus hardware
+    int recoveryFrames = 0;
+
+    void add(const BassSums& o)
+    {
+        for (std::size_t h = 0; h < 2; ++h)
+        {
+            hardware[h] += o.hardware[h];
+            live[h] += o.live[h];
+            held[h] += o.held[h];
+            turn[h] += o.turn[h];
+            miss[h] += o.miss[h];
+        }
+        ripple += o.ripple;
+        windows += o.windows;
+        onsetError += o.onsetError;
+        onsetBins += o.onsetBins;
+        recoveryError += o.recoveryError;
+        recoverySum += o.recoverySum;
+        recoveryFrames += o.recoveryFrames;
+    }
 };
+
+/** Recovery: the 10 ms frames in which the input is at least 6 dB below the loudest of the half second
+    before, and loud enough to measure. There the release decides the gain. */
+void addRecovery(const Row& row, const std::vector<double>& gainDb, BassSums& sums)
+{
+    const long frames = static_cast<long>(gainDb.size()) / frameSamples;
+    std::vector<double> input(static_cast<std::size_t>(frames)), error(input.size());
+
+    for (long f = 0; f < frames; ++f)
+    {
+        double ex = 0.0, em = 0.0, eh = 0.0;
+        for (long i = f * frameSamples; i < (f + 1) * frameSamples; ++i)
+        {
+            const double x = static_cast<double>(row.x[i]), y = static_cast<double>(row.y[i + 1]);
+            const double model = row.referenceGain * dsp::dbToGain(gainDb[static_cast<std::size_t>(i)]) * x;
+            ex += x * x;
+            em += y * y;
+            eh += model * model;
+        }
+        input[static_cast<std::size_t>(f)] = db(ex / frameSamples);
+        error[static_cast<std::size_t>(f)] = db(eh) - db(em);
+    }
+
+    for (long f = static_cast<long>(warmupSeconds * sampleRate) / frameSamples + 50; f < frames; ++f)
+    {
+        const auto at = input.begin() + f;
+        if (*at > minInputDbfs && *at < *std::max_element(at - 50, at) - 6.0)
+        {
+            const double e = error[static_cast<std::size_t>(f)];
+            sums.recoveryError += e * e;
+            sums.recoverySum += e;
+            ++sums.recoveryFrames;
+        }
+    }
+}
 
 /** The mean over one period around every sample, twice: nothing of the period or its harmonics is left. */
 std::vector<double> withoutRipple(std::vector<double> v, double hz)
@@ -543,6 +602,8 @@ void addBass(const Row& row, const Params& p, const std::vector<double>& gainDb,
             sums.hardware[h] += 100.0 * std::abs(hardware[h]);
             sums.live[h] += 100.0 * std::abs(moving[h]);
             sums.held[h] += 100.0 * std::abs(still[h]);
+            sums.turn[h] += moving[h] * std::conj(hardware[h]);
+            sums.miss[h] += 1.0e4 * std::norm(hardware[h] - moving[h]);
         }
 
         double low = 1.0e9, high = -1.0e9;
@@ -576,19 +637,13 @@ void runBass(const std::vector<Row>& rows, const Params& p, long samples, int th
                     std::vector<double> gainDb;
                     const auto score = evaluateRow(rows[i], p, samples, places, nullptr, &gainDb);
                     addBass(rows[i], p, gainDb, places, sums);
+                    addRecovery(rows[i], gainDb, sums);
+                    sums.onsetError = score.onsetError;
+                    sums.onsetBins = score.onsetBins;
 
                     const auto pair = static_cast<std::size_t>(rows[i].attackIndex * 3 + rows[i].releaseIndex);
                     const std::lock_guard lock(locks[pair]);
-                    for (std::size_t h = 0; h < 2; ++h)
-                    {
-                        pairs[pair].hardware[h] += sums.hardware[h];
-                        pairs[pair].live[h] += sums.live[h];
-                        pairs[pair].held[h] += sums.held[h];
-                    }
-                    pairs[pair].ripple += sums.ripple;
-                    pairs[pair].windows += sums.windows;
-                    pairs[pair].onsetError += score.onsetError;
-                    pairs[pair].onsetBins += score.onsetBins;
+                    pairs[pair].add(sums);
                 }
             });
 
@@ -608,6 +663,25 @@ void runBass(const std::vector<Row>& rows, const Params& p, long samples, int th
                     names[k / 3], names[k % 3], s.hardware[0] / n, s.live[0] / n, s.held[0] / n, s.hardware[1] / n,
                     s.live[1] / n, s.held[1] / n, s.ripple / n,
                     optofit::text(rootMean(s.onsetError, s.onsetBins), "%5.2f").c_str());
+    }
+
+    // Together, so that nothing is improved by making another of them worse.
+    std::printf("\nLive gain against the hardware. Phase: of the harmonic against the fundamental, model minus hardware,\n"
+                "weighted by size. Miss: RMS of the difference as complex numbers, so size and phase count. Recovery: 10 ms\n"
+                "frames 6 dB or more below the loudest of the half second before.\n"
+                "attack release |  H2: phase   miss %% |  H3: phase   miss %% | onsets dB | recovery dB: RMS   mean\n");
+
+    for (std::size_t k = 0; k < pairs.size(); ++k)
+    {
+        const auto& s = pairs[k];
+        const double n = std::max(1, s.windows);
+        const auto degrees = [&](std::size_t h) { return std::arg(s.turn[h]) * 180.0 / std::numbers::pi; };
+        std::printf("%s %s  |     %+6.0f    %5.2f |     %+6.0f    %5.2f |   %s   |             %s  %s\n", names[k / 3],
+                    names[k % 3], degrees(0), std::sqrt(s.miss[0] / n), degrees(1), std::sqrt(s.miss[1] / n),
+                    optofit::text(rootMean(s.onsetError, s.onsetBins), "%5.2f").c_str(),
+                    optofit::text(rootMean(s.recoveryError, s.recoveryFrames), "%5.2f").c_str(),
+                    optofit::text(s.recoveryFrames > 0 ? std::optional(s.recoverySum / s.recoveryFrames) : std::nullopt,
+                                  "%+5.2f").c_str());
     }
 }
 

@@ -619,6 +619,65 @@ TEST_CASE("A state loaded before the first block takes effect and reports its la
     CHECK(std::distance(out.begin(), std::max_element(out.begin(), out.end())) == 1000 + latencies[to]);
 }
 
+TEST_CASE("What is set or loaded before the first block counts from the first sample", "[transition][state]")
+{
+    // Hosts prepare the plugin and then load the project or set the controls. Until a block has come there is
+    // nothing to glide from: the output is that of a plugin that had these settings when it was prepared.
+    enum class Way { Controls, State, ControlsAfterReset };
+    const auto way = GENERATE(Way::Controls, Way::State, Way::ControlsAfterReset);
+    const bool offline = GENERATE(false, true);
+    CAPTURE(static_cast<int>(way), offline);
+
+    const auto adjust = [](Host& host)
+    {
+        for (const auto& [id, setting] : std::vector<std::pair<const char*, float>>{
+                 {"inputDrive", 6.0f}, {"threshold", -25.0f}, {"ratio", 6.0f}, {"attack", 20.0f},
+                 {"release", 0.3f}, {"timing", 2.0f}, {"gain", 9.0f}, {"mix", 80.0f}, {"heat", 40.0f},
+                 {"stereoMode", 2.0f}, {"outputTrim", -3.0f}, {"tolerance", 100.0f}, {"levelMatch", 1.0f}})
+            host.set(id, setting);
+    };
+
+    Host early(2), late(2);
+    juce::MemoryBlock units;
+    early.p.getStateInformation(units); // both on the same two units
+    late.p.setStateInformation(units.getData(), static_cast<int>(units.getSize()));
+    adjust(early);
+    early.prepare();
+    late.prepare();
+
+    if (way == Way::State)
+    {
+        juce::MemoryBlock saved;
+        early.p.getStateInformation(saved);
+        REQUIRE(late.p.restoreState(saved.getData(), static_cast<int>(saved.getSize())));
+    }
+    else
+        adjust(late);
+
+    if (way == Way::ControlsAfterReset)
+        late.p.reset();
+
+    for (auto* host : {&early, &late})
+    {
+        host->signal = [](int ch, int i)
+        { return static_cast<float>((ch == 0 ? 0.3 : 0.2) * std::cos(0.05 * i) + 0.1 * std::cos(0.31 * i + ch)); };
+        host->p.setNonRealtime(offline);
+        host->transport.playing = true;
+        host->run(0.5);
+    }
+
+    REQUIRE(rms(early.out[0], 0, 960) > 0.01);
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        double worst = 0.0;
+        for (std::size_t i = 0; i < early.out[ch].size(); ++i)
+            worst = std::max(worst, std::abs(static_cast<double>(early.out[ch][i]) - static_cast<double>(late.out[ch][i])));
+        INFO("channel " << ch << ": largest difference " << db(worst) << " dB");
+        CHECK_THAT(worst, WithinAbs(0.0, 0.0));
+    }
+}
+
 TEST_CASE("A state loaded while blocks are coming waits like any other choice", "[transition][state]")
 {
     juce::MemoryBlock saved;

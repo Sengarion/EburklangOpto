@@ -339,6 +339,31 @@ TEST_CASE("Harmonics (f): the audio is bit-identical with the analysis on and of
     CHECK_THAT(largestDifference(on, off), WithinAbs(0.0, 0.0));
 }
 
+TEST_CASE("Harmonics: the curves are the mid signal, (L+R)/2, in every Stereo Mode")
+{
+    // No gain reduction and little level, so the circuit is a fixed gain: a tone on one side only is
+    // half the mid of the same tone on both, and one of opposite polarity has no mid at all, though
+    // both outputs carry it. The view's legend says so (HarmonicsView::signalName).
+    const auto mode = GENERATE(params::StereoMode::Linked, params::StereoMode::DualMono,
+                               params::StereoMode::MidSide);
+    INFO("Stereo Mode " << static_cast<int>(mode));
+    const auto cleanLevel = [&](double left, double right)
+    {
+        auto processor = makeProcessor(
+            fs, {{params::threshold, 20.0f}, {params::stereoMode, static_cast<float>(mode)}});
+        processor->drawerView.store(static_cast<int>(View::Harmonics));
+        run(*processor, fs, 1.0,
+            [&](long n, int ch) { return sine(n, 1000.0, 0.01 * (ch == 0 ? left : right)); });
+        return std::abs(component(latest(*processor, 16384).clean, 1000.0));
+    };
+
+    const double both = cleanLevel(1.0, 1.0);
+    REQUIRE(both > 1.0e-3);
+    CHECK_THAT(cleanLevel(1.0, 0.0) / both, WithinAbs(0.5, 1.0e-3));
+    CHECK_THAT(cleanLevel(0.0, 1.0) / both, WithinAbs(0.5, 1.0e-3));
+    CHECK(cleanLevel(1.0, -1.0) / both < 1.0e-4);
+}
+
 TEST_CASE("Harmonics: closed (or on Gain Reduction), nothing is recorded")
 {
     auto processor = makeProcessor(fs, {{params::inputDrive, 24.0f}});
