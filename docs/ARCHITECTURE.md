@@ -64,8 +64,8 @@ Don't build with `-ffast-math`: the non-finite checks depend on normal floating-
   applies and is reported at once (`TransitionTests`, `OfflineRenderTest`).
   After a change in an open project, an export has the new factor once the change is finished, and the former one throughout if it
   starts before that (`ExportAfterChangeTest`).
-- The smoothed controls start at the first block's values. What a host sets or loads between preparing the plugin and its first block
-  therefore counts from the first sample, instead of gliding there from the former values (`TransitionTests`).
+- What a host sets or loads between preparing the plugin and its first block counts from the first sample: see
+  [the first block](#the-first-block).
 - `tools/hosts/reaper_check.py` checks the finished plugins inside REAPER on macOS, with REAPER settings of its own: offline renders,
   reopened projects, automation, bypass and sample rates. A reopened project must render the same file (difference at most -140 dB),
   with the audio device running and closed. An automated gain step must land at its own sample in CLAP (filter ringing and 4 samples of
@@ -76,6 +76,29 @@ Don't build with `-ffast-math`: the non-finite checks depend on normal floating-
 - A host that gives no transport never says that it has stopped, so every block counts as playing there. The plugin asks such a host
   for a restart, once per new choice, and the change happens in `prepareToPlay`. Until then, delay and reported latency both stay as
   they were. This works in CLAP; JUCE's VST3 wrapper reports a missing transport as a stopped one.
+
+## The first block
+
+Hosts prepare a plugin first and then load the project's state or set its controls. `prepareToPlay` therefore can't know the values that
+will play. If smoothed controls start at its values, the first 20 ms of a render glide from the defaults to the project's settings.
+
+The rule: **until a block with samples has come, there is nothing to glide from and nothing to interrupt.** It takes four small pieces,
+all in `PluginProcessor.cpp`, and nothing that has to be shared between plugins:
+
+1. **A flag for the audio thread.** `firstBlock` is set by `prepareToPlay` and by every full reset, and cleared by the first block with
+   samples. Only code that holds the engine touches it.
+2. **The same full reset on that block.** `resetState()` reads the parameters as they are now, puts every ramp at its target, and clears
+   filters, delays and detector. `reset()` only leaves a note (`resetPending`), and the next block does the same work. So there is one
+   way to begin, and it allocates nothing. Bypass starts at its target too.
+3. **A way for the message thread to know.** `processCalls` counts blocks with samples. If it still is what it was at `prepareToPlay`, a
+   state that arrives now may choose another oversampling factor at once and report its latency, because no sound is interrupted.
+4. **Blocks without samples don't count.** Some hosts send them to hand over parameters, also before the state. They return before
+   anything else, so they end neither the first block nor a pause.
+
+From the second block on, nothing changes: every control glides as usual, and oversampling waits for a stop. To check it in another
+plugin, compare two instances to the bit: one that had the settings when it was prepared, and one that got them afterwards, with every
+factor, mono and stereo, offline and not, with and without empty blocks in between (`TransitionTests`: "before the first block").
+In CLAP, an event at sample 0 of the first block applies at once, and a later one glides from its own sample (`AutomationTimingTest`).
 
 ## Levels
 
@@ -121,7 +144,9 @@ again, and compare the error on the test part:
 build/eburklangopto-fit data/converted eval --split test --seconds 61
 ```
 
-The shipped model scores 0.8183 dB.
+The shipped model scores 0.8183 dB. All its figures are in `tools/fit/research_baseline.json`, with what was tried without success, and
+`tools/fit/baseline.py` repeats them and compares a candidate ([VALIDATION.md](VALIDATION.md#the-research-baseline)). After a change of the
+constants, write them again (`baseline.py write`); a test fails until then.
 
 Fix/2A's photocell is fitted to the LA-2A recordings of the same dataset. Only the release is wanted from them, so the threshold per
 dial position and the ratio and knee per mode are matched first, and the fit leaves dial positions 3, 6 and 9 out. Two evaluations:

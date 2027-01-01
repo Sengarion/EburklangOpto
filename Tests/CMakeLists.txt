@@ -41,7 +41,8 @@ target_link_libraries(EburklangOptoTests
 target_compile_definitions(EburklangOptoTests
     PRIVATE
         $<TARGET_PROPERTY:EburklangOpto,COMPILE_DEFINITIONS>
-        EBURKLANGOPTO_LEGACY_STATES="${CMAKE_CURRENT_SOURCE_DIR}/plugin/legacy")
+        EBURKLANGOPTO_LEGACY_STATES="${CMAKE_CURRENT_SOURCE_DIR}/plugin/legacy"
+        EBURKLANGOPTO_RESEARCH_BASELINE="${PROJECT_SOURCE_DIR}/tools/fit/research_baseline.json")
 
 target_include_directories(EburklangOptoTests
     PRIVATE

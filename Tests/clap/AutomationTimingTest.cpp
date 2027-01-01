@@ -109,6 +109,32 @@ int main(int argc, char** argv)
 
         checkMoves(factory, "Threshold at 81", {{warmUp + 81, "Threshold", -40.0}}, still, blockSize);
 
+        // In the very first block there is nothing to glide from: an event at its first sample gives what the
+        // plugin gives that was activated with the value. One further on starts its glide there.
+        const auto fresh = [&](const std::vector<Move>& moves, double trim)
+        {
+            Plugin plugin(factory);
+            plugin.set("Tolerance", 0.0);
+            plugin.set("Output Trim", trim);
+            plugin.activate();
+            std::vector<float> in;
+            for (int n = 0; n < static_cast<int>(blockSize); ++n)
+                in.push_back(static_cast<float>(0.05 * std::cos(0.17 * n)));
+            std::vector<clap_event_param_value_t> events;
+            for (const auto& m : moves)
+                events.push_back(plugin.event(m.name, m.value, static_cast<std::uint32_t>(m.at)));
+            plugin.process(Transport::Playing, in, events);
+            return plugin.getOutput();
+        };
+        check(firstDifference(fresh({{0, "Output Trim", 12.0}}, 0.0), fresh({}, 12.0), 0.0f) < 0,
+              "First block, event at 0: as if activated with it");
+        for (const int offset : {1, 81, 257})
+        {
+            const int first = firstDifference(fresh({{offset, "Output Trim", 12.0}}, 0.0), fresh({}, 0.0), 1.0e-7f);
+            check(first >= offset, "First block, event at " + std::to_string(offset) + ": first change at " + std::to_string(first));
+            checkMoves(factory, "First block, event at " + std::to_string(offset), {{offset, "Output Trim", 12.0}}, still, blockSize);
+        }
+
         // Several events in one block, some at the same sample, some next to each other.
         const std::vector<Move> many{{warmUp + 17, "Output Trim", 6.0},  {warmUp + 18, "Output Trim", 7.0},
                                      {warmUp + 81, "Threshold", -30.0},  {warmUp + 81, "Mix", 0.5},

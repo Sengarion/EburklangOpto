@@ -10,7 +10,7 @@ cmake_minimum_required(VERSION 3.22)
 # back to macOS 12 (tools/release/package.sh).
 set(CMAKE_OSX_DEPLOYMENT_TARGET "15.0" CACHE STRING "Minimum macOS version")
 
-project(EburklangOpto VERSION 0.2.9 LANGUAGES C CXX)
+project(EburklangOpto VERSION 0.2.10 LANGUAGES C CXX)
 
 # The DSP uses GNU vector types, which Microsoft's own compiler lacks: use clang-cl on Windows.
 if (MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")

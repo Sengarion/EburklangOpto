@@ -42,6 +42,7 @@
 //   (neg: the rectifier's negative half; rk: the release's knee in dB)
 //   --loss all|envelope      what `fit` minimises (all needs the train split, 40 s or more)  [all]
 //   --trace ROW FILE         write ROW's frames (t, input dB, measured, model gain dB) as CSV
+//   --json FILE              eval and bass: the figures at full precision too, for tools/fit/baseline.py
 //
 //   eburklangopto-fit <LA-2A data> opto2a <command>    FIX./2A's photocell against the LA-2A recordings
 //     matched [train|test] [rounds]    threshold, ratio and knee matched to the recordings that are scored
@@ -490,8 +491,27 @@ struct BassSums
     double recoveryError = 0.0, recoverySum = 0.0; ///< dB^2 and dB, model minus hardware
     int recoveryFrames = 0;
 
+    /** One frequency of the sweep: H2 and H3 of the hardware, of the live and of the held gain. */
+    struct Point
+    {
+        std::array<std::array<double, 2>, 3> size{};        ///< %
+        std::array<std::array<fine::Complex, 2>, 3> sum{};  ///< its angle is the phase against the fundamental
+        int rows = 0;
+    };
+    std::array<Point, fine::sweepHz.size()> points{};
+
     void add(const BassSums& o)
     {
+        for (std::size_t w = 0; w < points.size(); ++w)
+        {
+            for (std::size_t which = 0; which < 3; ++which)
+                for (std::size_t h = 0; h < 2; ++h)
+                {
+                    points[w].size[which][h] += o.points[w].size[which][h];
+                    points[w].sum[which][h] += o.points[w].sum[which][h];
+                }
+            points[w].rows += o.points[w].rows;
+        }
         for (std::size_t h = 0; h < 2; ++h)
         {
             hardware[h] += o.hardware[h];
@@ -606,6 +626,18 @@ void addBass(const Row& row, const Params& p, const std::vector<double>& gainDb,
             sums.miss[h] += 1.0e4 * std::norm(hardware[h] - moving[h]);
         }
 
+        auto& point = sums.points[w];
+        ++point.rows;
+        for (std::size_t h = 0; h < 2; ++h)
+        {
+            const std::array<fine::Complex, 3> each{hardware[h], moving[h], still[h]};
+            for (std::size_t which = 0; which < 3; ++which)
+            {
+                point.size[which][h] += 100.0 * std::abs(each[which]);
+                point.sum[which][h] += each[which];
+            }
+        }
+
         double low = 1.0e9, high = -1.0e9;
         for (std::size_t i = static_cast<std::size_t>(lead); i < count; ++i)
         {
@@ -617,7 +649,69 @@ void addBass(const Row& row, const Params& p, const std::vector<double>& gainDb,
     }
 }
 
-void runBass(const std::vector<Row>& rows, const Params& p, long samples, int threads, const FinePlaces& places)
+/** For --json: a number with ten digits, or null where nothing was measured. */
+std::string json(std::optional<double> value)
+{
+    return value ? optofit::text(value, "%.10g") : "null";
+}
+
+std::string jsonPair(double a, double b)
+{
+    return "[" + json(a) + ", " + json(b) + "]";
+}
+
+void writeJson(const std::string& file, const std::string& text)
+{
+    std::ofstream out(file);
+    out << text;
+    if (!out.flush())
+        throw std::runtime_error("can't write " + file);
+}
+
+std::string bassJson(const std::array<BassSums, 9>& pairs)
+{
+    const auto degrees = [](fine::Complex z) { return std::arg(z) * 180.0 / std::numbers::pi; };
+    std::string text = "{\n  \"settings\": [\n";
+
+    for (std::size_t k = 0; k < pairs.size(); ++k)
+    {
+        const auto& s = pairs[k];
+        const double n = std::max(1, s.windows);
+        const auto means = [&](const std::array<double, 2>& sums) { return jsonPair(sums[0] / n, sums[1] / n); };
+        text += "    {\"attack_position\": " + json(0.5 * static_cast<double>(k / 3)) +
+                ", \"release_position\": " + json(0.5 * static_cast<double>(k % 3)) +
+                ",\n     \"h2_h3_percent\": {\"hardware\": " + means(s.hardware) + ", \"model\": " + means(s.live) +
+                ", \"model_gain_held\": " + means(s.held) +
+                "},\n     \"h2_h3_phase_error_degrees\": " + jsonPair(degrees(s.turn[0]), degrees(s.turn[1])) +
+                ",\n     \"h2_h3_miss_percent\": " + jsonPair(std::sqrt(s.miss[0] / n), std::sqrt(s.miss[1] / n)) +
+                ",\n     \"gain_movement_db\": " + json(s.ripple / n) +
+                ", \"onsets_db\": " + json(rootMean(s.onsetError, s.onsetBins)) +
+                ", \"recovery_rms_db\": " + json(rootMean(s.recoveryError, s.recoveryFrames)) +
+                ", \"recovery_mean_db\": " +
+                json(s.recoveryFrames > 0 ? std::optional(s.recoverySum / s.recoveryFrames) : std::nullopt) +
+                ",\n     \"by_frequency\": [\n";
+
+        for (std::size_t w = 0; w < s.points.size(); ++w)
+        {
+            const auto& point = s.points[w];
+            const double count = std::max(1, point.rows);
+            text += "       {\"hz\": " + json(fine::sweepHz[w]);
+            const std::array<const char*, 3> names{"hardware", "model", "model_gain_held"};
+            for (std::size_t which = 0; which < 3; ++which)
+                text += std::string(", \"") + names[which] + "\": {\"percent\": " +
+                        jsonPair(point.size[which][0] / count, point.size[which][1] / count) + ", \"phase_degrees\": " +
+                        jsonPair(degrees(point.sum[which][0]), degrees(point.sum[which][1])) + "}";
+            text += w + 1 < s.points.size() ? "},\n" : "}\n";
+        }
+
+        text += k + 1 < pairs.size() ? "     ]},\n" : "     ]}\n";
+    }
+
+    return text + "  ]\n}\n";
+}
+
+void runBass(const std::vector<Row>& rows, const Params& p, long samples, int threads, const FinePlaces& places,
+             const std::string& jsonFile)
 {
     std::array<BassSums, 9> pairs;
     std::array<std::mutex, 9> locks;
@@ -649,6 +743,9 @@ void runBass(const std::vector<Row>& rows, const Params& p, long samples, int th
 
     for (auto& t : pool)
         t.join();
+
+    if (!jsonFile.empty())
+        writeJson(jsonFile, bassJson(pairs));
 
     std::printf("Bass sweep, 30 to 130 Hz, thresholds -20 and -30 dBu. Gain live: as the detector moves it; held: without\n"
                 "its movement within a cycle. Both through the plugin's tubes and transformers.\n"
@@ -789,6 +886,50 @@ void printFine(const Params& p, const FineTotals& t)
     if (p.model.topology == dsp::Topology::FeedForward)
         std::printf("  steady tones %.3f dB RMS; slowest release, 10 dB to 0.25 dB: %.2f s\n",
                     steadyToneError(p), manualCalibrationSeconds(p));
+}
+
+std::string evalJson(const std::vector<Row>& rows, const std::vector<Score>& scores, const Params& p,
+                     std::optional<double> total)
+{
+    // RMS of the envelope error over the rows that a test picks.
+    const auto over = [&](const auto& picks)
+    {
+        double squares = 0.0, frames = 0.0;
+        for (std::size_t i = 0; i < rows.size(); ++i)
+            if (picks(rows[i]))
+            {
+                squares += scores[i].sumSquares;
+                frames += static_cast<double>(scores[i].frames);
+            }
+        return json(rootMean(squares, frames));
+    };
+
+    std::string text = "{\n  \"constants\": {";
+    const auto values = toVector(p);
+    for (std::size_t i = 0; i < values.size(); ++i)
+        text += (i > 0 ? ", \"" : "\"") + parameterNames[i] + "\": " + json(values[i]);
+
+    text += "},\n  \"envelope_rms_db\": " + json(total) + ",\n  \"envelope_rms_db_by_timing\": [";
+    for (int pair = 0; pair < 9; ++pair)
+        text += (pair > 0 ? ", " : "") +
+                over([pair](const Row& row) { return row.attackIndex * 3 + row.releaseIndex == pair; });
+
+    text += "],\n  \"envelope_rms_db_by_threshold\": [";
+    for (int step = 0; step < 4; ++step)
+        text += (step > 0 ? ", " : "") +
+                over([step](const Row& row) { return std::lround(row.thresholdDbu) == -10 * step; });
+
+    text += "],\n  \"envelope_rms_db_by_ratio\": [";
+    for (int step = 0; step < 3; ++step)
+        text += (step > 0 ? ", " : "") +
+                over([step](const Row& row) { return std::lround(row.ratio) == 2 + 4 * step; });
+
+    // Worked out from constants that only this topology uses, as in printFine().
+    const bool forward = p.model.topology == dsp::Topology::FeedForward;
+    return text + "],\n  \"onsets_db\": " + json(fineTotals(rows, scores).onsetDb) +
+           ",\n  \"steady_tones_db\": " + json(forward ? std::optional(steadyToneError(p)) : std::nullopt) +
+           ",\n  \"slowest_release_seconds\": " +
+           json(forward ? std::optional(manualCalibrationSeconds(p)) : std::nullopt) + "\n}\n";
 }
 
 //==============================================================================
@@ -1193,7 +1334,7 @@ int main(int argc, char** argv)
         auto startVector = toVector(start);
         bool envelopeOnly = false;
         int traceRow = -1;
-        std::string traceFile;
+        std::string traceFile, jsonFile;
 
         for (int i = 3; i < argc; ++i)
         {
@@ -1250,6 +1391,8 @@ int main(int argc, char** argv)
                 traceRow = std::stoi(next());
                 traceFile = next();
             }
+            else if (a == "--json")
+                jsonFile = next();
             else
                 throw std::runtime_error("unknown option " + a);
         }
@@ -1291,6 +1434,8 @@ int main(int argc, char** argv)
             printTable(rows, scores);
             printFine(p, fineTotals(rows, scores));
             std::printf("TOTAL RMS %s\n", optofit::text(totalRms(scores)).c_str());
+            if (!jsonFile.empty())
+                writeJson(jsonFile, evalJson(rows, scores, p, totalRms(scores)));
             return 0;
         }
 
@@ -1299,7 +1444,7 @@ int main(int argc, char** argv)
             if (places.sweep.empty())
                 throw std::runtime_error("bass needs --split train and --seconds 40 or more");
 
-            runBass(rows, fromVector(startVector, topology), samples, threads, places);
+            runBass(rows, fromVector(startVector, topology), samples, threads, places, jsonFile);
             return 0;
         }
 

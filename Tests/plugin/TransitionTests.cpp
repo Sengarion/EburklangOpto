@@ -93,6 +93,18 @@ struct Host
         }
     }
 
+    /** Blocks without a sample, as some hosts send to hand over parameters. */
+    void sendEmptyBlocks()
+    {
+        if (!prepared)
+            prepare();
+
+        juce::AudioBuffer<float> nothing(p.getTotalNumInputChannels(), 0);
+        juce::MidiBuffer midi;
+        for (int i = 0; i < 3; ++i)
+            p.processBlock(nothing, midi);
+    }
+
     FittedProcessor p;
     eburklangopto::test::TestPlayHead transport; // stopped
     double rate;
@@ -676,6 +688,101 @@ TEST_CASE("What is set or loaded before the first block counts from the first sa
         INFO("channel " << ch << ": largest difference " << db(worst) << " dB");
         CHECK_THAT(worst, WithinAbs(0.0, 0.0));
     }
+}
+
+/** The plugin that had the state when it was prepared, and the one that gets it only then: both play the same, to the bit. */
+static void checkStateAtFirstBlock(const juce::MemoryBlock& saved, int preparedWith, bool mono, bool emptyBlocks, bool offline)
+{
+    Host early(2, 48000.0, 128, mono), late(preparedWith, 48000.0, 128, mono);
+    REQUIRE(early.p.restoreState(saved.getData(), static_cast<int>(saved.getSize())));
+    early.prepare();
+    late.prepare();
+    if (emptyBlocks)
+        late.sendEmptyBlocks();
+    REQUIRE(late.p.restoreState(saved.getData(), static_cast<int>(saved.getSize())));
+    if (emptyBlocks)
+        late.sendEmptyBlocks();
+
+    CHECK(late.p.getLatencySamples() == early.p.getLatencySamples());
+    CHECK_FALSE(late.p.isOversamplingPending());
+
+    for (auto* host : {&early, &late})
+    {
+        host->signal = [](int ch, int i)
+        { return static_cast<float>((ch == 0 ? 0.3 : 0.2) * std::cos(0.05 * i) + 0.1 * std::cos(0.31 * i + ch)); };
+        host->p.setNonRealtime(offline);
+        host->transport.playing = true;
+        host->run(0.25);
+    }
+
+    REQUIRE(rms(early.out[0], 0, 960) > 0.01);
+
+    for (int ch = 0; ch < (mono ? 1 : 2); ++ch)
+    {
+        REQUIRE(early.out[ch].size() == late.out[ch].size());
+        const auto [a, b] = std::mismatch(early.out[ch].begin(), early.out[ch].end(), late.out[ch].begin());
+        INFO("channel " << ch << " differs from sample " << std::distance(early.out[ch].begin(), a));
+        CHECK(a == early.out[ch].end());
+    }
+}
+
+TEST_CASE("A state before the first block: every Oversampling, mono or stereo, also after empty blocks",
+          "[transition][state]")
+{
+    // A block without samples holds no audio, so it doesn't count as the first one.
+    const int saves = GENERATE(0, 1, 2, 3), preparedWith = GENERATE(0, 2);
+    const bool mono = GENERATE(false, true), emptyBlocks = GENERATE(false, true), offline = GENERATE(false, true);
+    CAPTURE(saves, preparedWith, mono, emptyBlocks, offline);
+
+    Host source(saves);
+    for (const auto& [id, setting] : std::vector<std::pair<const char*, float>>{
+             {"inputDrive", 6.0f}, {"threshold", -25.0f}, {"ratio", 6.0f}, {"gain", 9.0f}, {"mix", 80.0f},
+             {"heat", 40.0f}, {"stereoMode", 1.0f}, {"tolerance", 100.0f}, {"levelMatch", 1.0f}})
+        source.set(id, setting);
+    juce::MemoryBlock saved;
+    source.p.getStateInformation(saved);
+    checkStateAtFirstBlock(saved, preparedWith, mono, emptyBlocks, offline);
+}
+
+TEST_CASE("A state saved by LustreOpto counts from the first sample too", "[transition][state][legacy]")
+{
+    const auto files = juce::File(EBURKLANGOPTO_LEGACY_STATES).findChildFiles(juce::File::findFiles, false, "*.xml");
+    REQUIRE(files.size() == 5);
+
+    for (const auto& file : files)
+    {
+        INFO(file.getFileName());
+        const auto xml = juce::parseXML(file);
+        REQUIRE(xml != nullptr);
+        juce::MemoryBlock saved;
+        juce::AudioProcessor::copyXmlToBinary(*xml, saved);
+        for (const bool mono : {false, true})
+            checkStateAtFirstBlock(saved, 0, mono, true, false);
+    }
+}
+
+TEST_CASE("Empty blocks between blocks of audio change nothing", "[transition]")
+{
+    // And a knob moved after the first block still glides: 20 ms, so the first sample hardly moves.
+    Host plain(2), mixed(2);
+    for (auto* host : {&plain, &mixed})
+    {
+        host->signal = [](int, int) { return 0.1f; };
+        host->transport.playing = true;
+        host->run(0.3);
+        if (host == &mixed)
+            host->sendEmptyBlocks();
+        host->set("outputTrim", 12.0f);
+        if (host == &mixed)
+            host->sendEmptyBlocks();
+        host->run(0.1);
+    }
+    CHECK(plain.out[0] == mixed.out[0]);
+
+    const auto moved = static_cast<std::size_t>(0.3 * 48000.0);
+    const double before = static_cast<double>(mixed.out[0][moved - 1]);
+    CHECK(std::abs(db(static_cast<double>(mixed.out[0][moved]) / before)) < 0.1);
+    CHECK(db(static_cast<double>(mixed.out[0][moved + 480]) / before) > 3.0);
 }
 
 TEST_CASE("A state loaded while blocks are coming waits like any other choice", "[transition][state]")

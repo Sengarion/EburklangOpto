@@ -547,6 +547,11 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
         return;
     }
 
+    // A block without samples holds no audio. Some hosts send them to hand over parameters, also before
+    // the project's state, which then must still find that nothing has been played.
+    if (buffer.getNumSamples() == 0)
+        return;
+
     // A note counts only if no block has come since it was written: then there really was a pause.
     const auto note = idleChange.load();
 
@@ -555,7 +560,7 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
 
     processCalls.fetch_add(1);
 
-    if (buffer.getNumSamples() == 0 || !active().built)
+    if (!active().built)
         return;
 
     // Before the first block there is nothing to glide from. Hosts prepare the plugin and then load the

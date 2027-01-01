@@ -195,6 +195,28 @@ while the gain stands still. It can't test a stage that works only while the gai
 or a supply or stage loaded differently during gain changes. Such effects would look like gain movement here, and haven't been excluded.
 A change to the detector would have to improve size, phase, onsets and recovery together, and none tried so far does.
 
+## The research baseline
+
+[`tools/fit/research_baseline.json`](../tools/fit/research_baseline.json) holds the CL 1B figures of this page for programs: the version
+and commit, the recordings with their checksums and licence, how each figure is made, size and phase of the harmonics at every setting and
+frequency, the known differences, and everything that was tried without success. It also says how far two runs may differ.
+
+```bash
+python3 tools/fit/baseline.py check                        # measures again and compares: about 5 seconds
+python3 tools/fit/baseline.py compare -- --set r0=0.0034   # a candidate: what gets better, what gets worse
+python3 tools/fit/baseline.py compare --final              # with the test recordings, once, for a finished candidate
+```
+
+A candidate has to improve what it is meant for on recordings it wasn't fitted to, and make nothing else worse. The example makes the
+third harmonic better and the onsets and the timing at another setting worse: that is the trade described above.
+
+For the bass harmonics this has a limit. The test recordings have no loud bass sweep, so an improvement there can't be confirmed
+independently with these recordings. It needs new measurements.
+
+**Frequency response** is measured separately, on a rendered sweep (the file says how). Without compression the plugin is within 0.02 dB of
+the hardware from 1 to 18 kHz, and 0.06 dB at 20 kHz. At the recordings' highest threshold, 0 dBu, it is up to 0.23 dB lower between 5 and
+12.5 kHz on the rising sweep. That isn't the filters: the model already compresses that sweep a little more than the hardware does.
+
 ## Numerical accuracy of the photocell
 
 `Tests/dsp/PhotocellReferenceTests.cpp` solves the same equations with a fourth-order Runge-Kutta method and an exact inversion. The
@@ -207,6 +229,7 @@ The recordings aren't in this repository: see [DATASET_SOURCE.md](DATASET_SOURCE
 ```bash
 build/eburklangopto-fit data/converted eval --split test --seconds 61
 build/eburklangopto-fit data/converted bass
+python3 tools/fit/baseline.py check
 build/eburklangopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt
 build/eburklangopto-fit <LA-2A data> opto2a matched test
 ```

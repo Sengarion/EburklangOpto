@@ -1,0 +1,745 @@
+{
+  "about": "The accuracy of the shipped model in numbers, where they come from, and what was tried without success. tools/fit/baseline.py repeats the figures and holds a candidate against them. docs/VALIDATION.md explains them.",
+  "reference": {
+    "version": "0.2.9",
+    "commit": "9e680fdf1f4ab7b45b96e2a192293d73bccc250bc6b8197337070abbcc502baf",
+    "repository": "https://github.com/Sengarion/EburklangOpto",
+    "model": "Source/dsp at Tolerance 0, Manual timing"
+  },
+  "source": {
+    "dataset": "Optical Dynamic Range Compressors (LA-2A, CL 1B), version 1, by Riccardo Simionato and Stefano Fasciani",
+    "doi": "10.34740/kaggle/dsv/8968089",
+    "licence": "CC BY-SA 4.0",
+    "permitted_use": "The licence allows sharing and adapting, also commercially, with credit, a note of changes and the same licence. The recordings aren't in this repository. The hardware's figures below were measured from them: credit the authors when you pass them on. CREDITS.md has the full reference.",
+    "how_to_get_it": "docs/DATASET_SOURCE.md",
+    "files": {
+      "training": {"name": "CL1B_analog_train.pickle", "sha256": "d7f7bcf4adf60dad9bcf818fef9425d58a7f2a202bd793d77f78f9aae2caaaf0"},
+      "test": {"name": "CL1B_analog_test.pickle", "sha256": "c04668915c779f4d821b841674ea7621cc81d78cf9e5b24556fcddc391c0e8a6"}
+    },
+    "unit": "One Tube-Tech CL 1B, Manual timing, Gain 0 dB. Attack and release positions 0, 0.5 and 1 of the knob; thresholds 0, -10, -20 and -30 dBu; ratios 2, 6 and 10: 108 recordings in each part",
+    "sample_rate_hz": 48000
+  },
+  "analysis": {
+    "sample_rate_hz": "48000, for the model as well: the detector and the tubes run without oversampling here",
+    "level": "The recordings' 0 dBFS counts as 13.061 dBu (fitted: 'offset')",
+    "envelope": "Gain reduction over 10 ms frames, model minus hardware, RMS in dB. The unit's gain without compression comes from quiet frames of the scored part",
+    "onsets": "RMS in dB over eight bins in the first 30 ms after a jump of 14 dB or more",
+    "bass": "The loud falling-level sweep of the training part at 30, 40, 50, 60, 80, 100 and 130 Hz, thresholds -20 and -30 dBu, ratios 2, 6 and 10. Least-squares fit of six harmonics in windows of three periods, at least 50 ms",
+    "phase": "Of the harmonic against the fundamental, in degrees. h2_h3_phase_error_degrees is model minus hardware, weighted by size. by_frequency gives the angle of the mean over the six recordings; where they disagree it says little",
+    "miss": "RMS of the difference of the harmonics as complex numbers, in % of the fundamental: size and phase together",
+    "gain_held": "The same signal with the gain's movement within a cycle taken out: what the tubes and transformers do alone",
+    "recovery": "10 ms frames at least 6 dB below the loudest of the half second before, model minus hardware",
+    "steady_tones": "The threshold curve against 35 levels measured on steady tones, RMS in dB. Worked out from the constants",
+    "slowest_release": "Seconds from 10 dB to 0.25 dB of gain reduction at the slowest Release. Worked out from the constants",
+    "code": ["tools/fit/FitControlPath.cpp", "tools/fit/FineScores.h"]
+  },
+  "numerical_tolerance": {
+    "other_figures": 1e-06,
+    "phase_degrees": 0.0001,
+    "basis": "The same code built for Apple Silicon and for Intel, with and without optimisation, and with 3 and 16 threads: at most 1e-10, and 1e-7 degrees, apart (2027-01-01)"
+  },
+  "judging": {
+    "margins": {
+      "envelope_total_db": 0.01,
+      "envelope_part_db": 0.05,
+      "onsets_db": 0.05,
+      "steady_tones_db": 0.01,
+      "harmonic_percent": 0.05,
+      "recovery_db": 0.05
+    },
+    "basis_of_margins": "Chosen, not measured: below these a change counts as none",
+    "slowest_release_seconds": [5, 15],
+    "rule": "A candidate must improve what it is meant for on recordings it wasn't fitted to, and make nothing else worse. Choose it on the training part; score the test part once, at the end.",
+    "no_independent_evidence": "The test part has no loud bass sweep. An improvement of the bass harmonics can't be confirmed independently with these recordings: that needs new measurements.",
+    "not_covered": [
+      "frequency response: see other_figures.frequency_response",
+      "distortion limits, aliasing, sample rates and everything else in the tests: run ctest",
+      "other units: one CL 1B was recorded"
+    ]
+  },
+  "known_differences": [
+    {
+      "what": "Third harmonic of compressed bass too weak, and turned",
+      "where": "attack 0.5, release 0",
+      "figures": "figures.bass_training.settings[3]"
+    },
+    {
+      "what": "Second harmonic of compressed bass less than half",
+      "where": "attack 0.5, release 0.5",
+      "figures": "figures.bass_training.settings[4]"
+    },
+    {
+      "what": "A floor of about 0.14 % third harmonic in the hardware that the model lacks",
+      "where": "slowest release",
+      "figures": "figures.bass_training.settings[2], [5] and [8]"
+    },
+    {
+      "what": "About 1 dB too loud 3 to 8 ms after a sudden jump",
+      "where": "attack 0",
+      "figures": "figures.test.onsets_db is the mean over all settings"
+    },
+    {
+      "what": "Up to 0.23 dB more gain reduction on the quiet rising sweep",
+      "where": "threshold 0 dBu, 5 to 12.5 kHz",
+      "figures": "other_figures.frequency_response"
+    }
+  ],
+  "figures": {
+    "bass_training": {
+      "settings": [
+        {
+          "attack_position": 0,
+          "release_position": 0,
+          "h2_h3_percent": {"hardware": [1.177822, 4.5371516], "model": [1.2262564, 3.9577339], "model_gain_held": [0.15197342, 0.26463047]},
+          "h2_h3_phase_error_degrees": [-6.4945254, -19.383871],
+          "h2_h3_miss_percent": [0.69872167, 2.2161625],
+          "gain_movement_db": 1.516839,
+          "onsets_db": 2.4789973,
+          "recovery_rms_db": 1.4065467,
+          "recovery_mean_db": 0.274422,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [0.8979643, 9.3643195], "phase_degrees": [74.751404, 102.40476]},
+              "model": {"percent": [1.5440885, 8.684751], "phase_degrees": [97.508551, 76.93847]},
+              "model_gain_held": {"percent": [0.32953449, 0.50479077], "phase_degrees": [-30.833892, 73.864475]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [0.85361171, 6.9921339], "phase_degrees": [143.03761, 102.02517]},
+              "model": {"percent": [1.3180465, 6.2076221], "phase_degrees": [117.92638, 81.612493]},
+              "model_gain_held": {"percent": [0.13027147, 0.38450006], "phase_degrees": [-152.66904, 81.580596]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [1.3614573, 5.203097], "phase_degrees": [121.28844, 96.884821]},
+              "model": {"percent": [1.6179284, 4.544289], "phase_degrees": [106.07254, 82.615923]},
+              "model_gain_held": {"percent": [0.15176165, 0.30353451], "phase_degrees": [109.3958, 80.257553]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [1.3704727, 4.2417333], "phase_degrees": [106.93402, 89.501935]},
+              "model": {"percent": [1.4172291, 3.4576834], "phase_degrees": [95.863732, 80.682325]},
+              "model_gain_held": {"percent": [0.14725684, 0.26119005], "phase_degrees": [57.929739, 77.270701]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [1.1870081, 2.7948227], "phase_degrees": [100.13743, 83.114323]},
+              "model": {"percent": [0.99488137, 2.2802744], "phase_degrees": [94.88067, 79.663667]},
+              "model_gain_held": {"percent": [0.072839804, 0.17928392], "phase_degrees": [169.35707, 73.179979]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [1.3008296, 1.9362171], "phase_degrees": [91.800207, 76.006353]},
+              "model": {"percent": [0.93871392, 1.5569522], "phase_degrees": [92.513106, 77.419811]},
+              "model_gain_held": {"percent": [0.11259089, 0.13087247], "phase_degrees": [117.56093, 67.245007]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [1.27341, 1.227738], "phase_degrees": [76.001757, 68.203615]},
+              "model": {"percent": [0.75290729, 0.97256494], "phase_degrees": [79.026778, 73.854761]},
+              "model_gain_held": {"percent": [0.11955877, 0.088241506], "phase_degrees": [52.576263, 60.77873]}
+            }
+          ]
+        },
+        {
+          "attack_position": 0,
+          "release_position": 0.5,
+          "h2_h3_percent": {"hardware": [1.2020782, 0.48101779], "model": [0.94861098, 0.48900182], "model_gain_held": [0.13591728, 0.030987801]},
+          "h2_h3_phase_error_degrees": [-5.4069626, -6.3347148],
+          "h2_h3_miss_percent": [0.59025227, 0.308524],
+          "gain_movement_db": 0.35066279,
+          "onsets_db": 2.1692121,
+          "recovery_rms_db": 1.9989627,
+          "recovery_mean_db": 0.20763469,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [1.524329, 1.1328935], "phase_degrees": [78.601351, 51.048542]},
+              "model": {"percent": [1.7713758, 1.2075255], "phase_degrees": [72.399325, 43.031065]},
+              "model_gain_held": {"percent": [0.34424408, 0.080024903], "phase_degrees": [-68.811423, 8.2243141]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [1.7421665, 0.79203907], "phase_degrees": [73.256895, 57.235163]},
+              "model": {"percent": [1.4266504, 0.80331751], "phase_degrees": [67.09901, 46.32754]},
+              "model_gain_held": {"percent": [0.075414568, 0.037512245], "phase_degrees": [137.32281, 16.324024]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [1.8445944, 0.57540371], "phase_degrees": [64.835986, 74.784677]},
+              "model": {"percent": [1.2774908, 0.58614336], "phase_degrees": [61.25947, 59.454294]},
+              "model_gain_held": {"percent": [0.16343136, 0.03258293], "phase_degrees": [79.533758, 18.536906]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [1.40073, 0.33693935], "phase_degrees": [57.033331, 60.027569]},
+              "model": {"percent": [1.0199599, 0.34461022], "phase_degrees": [52.900152, 57.340342]},
+              "model_gain_held": {"percent": [0.1602594, 0.019709965], "phase_degrees": [44.045762, 30.825545]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.84427287, 0.25237376], "phase_degrees": [54.464648, 40.156242]},
+              "model": {"percent": [0.54820846, 0.24137337], "phase_degrees": [51.509114, 45.416429]},
+              "model_gain_held": {"percent": [0.088364551, 0.020152586], "phase_degrees": [149.98609, 22.716954]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.6059452, 0.16979826], "phase_degrees": [50.513746, 27.649763]},
+              "model": {"percent": [0.34931726, 0.15170898], "phase_degrees": [52.191153, 40.831476]},
+              "model_gain_held": {"percent": [0.044280718, 0.014774282], "phase_degrees": [138.66127, 12.204455]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.45250952, 0.10767694], "phase_degrees": [35.139301, 5.1907503]},
+              "model": {"percent": [0.24727424, 0.088333808], "phase_degrees": [32.565281, 34.603491]},
+              "model_gain_held": {"percent": [0.075426251, 0.012157698], "phase_degrees": [-1.4455153, 5.2031898]}
+            }
+          ]
+        },
+        {
+          "attack_position": 0,
+          "release_position": 1,
+          "h2_h3_percent": {"hardware": [0.14108829, 0.13581372], "model": [0.12593178, 0.017715243], "model_gain_held": [0.12617456, 0.017682211]},
+          "h2_h3_phase_error_degrees": [-7.5097478, 14.998393],
+          "h2_h3_miss_percent": [0.088199574, 0.13044621],
+          "gain_movement_db": 0.000341709,
+          "onsets_db": 1.8018375,
+          "recovery_rms_db": 1.7155941,
+          "recovery_mean_db": -0.75973245,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [0.38269981, 0.20776085], "phase_degrees": [-90.976774, -79.709866]},
+              "model": {"percent": [0.37000968, 0.049960006], "phase_degrees": [-128.22034, -42.755688]},
+              "model_gain_held": {"percent": [0.37000957, 0.04995986], "phase_degrees": [-128.22028, -42.755151]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [0.13215891, 0.16483538], "phase_degrees": [-150.43185, -107.17687]},
+              "model": {"percent": [0.11324777, 0.020208514], "phase_degrees": [-157.79137, -129.83594]},
+              "model_gain_held": {"percent": [0.11324782, 0.020208552], "phase_degrees": [-157.79137, -129.83612]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [0.1326838, 0.15849768], "phase_degrees": [106.24174, -107.87125]},
+              "model": {"percent": [0.096178545, 0.025649657], "phase_degrees": [118.71012, -86.443389]},
+              "model_gain_held": {"percent": [0.097236869, 0.025438983], "phase_degrees": [119.84407, -88.540403]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [0.12267188, 0.12267229], "phase_degrees": [48.927061, -91.14389]},
+              "model": {"percent": [0.085011371, 0.010067166], "phase_degrees": [56.523128, -102.21955]},
+              "model_gain_held": {"percent": [0.084642413, 0.010198419], "phase_degrees": [57.569412, -105.3711]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.098751788, 0.10503663], "phase_degrees": [165.15305, -91.990956]},
+              "model": {"percent": [0.098197103, 0.0056737147], "phase_degrees": [-170.1266, -51.924188]},
+              "model_gain_held": {"percent": [0.098778231, 0.0055609874], "phase_degrees": [-170.17447, -53.47542]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.051095, 0.097845037], "phase_degrees": [-176.3594, -92.914177]},
+              "model": {"percent": [0.059816912, 0.0068074008], "phase_degrees": [-169.05, -76.586494]},
+              "model_gain_held": {"percent": [0.060271352, 0.0067841458], "phase_degrees": [-169.11408, -77.724063]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.067556859, 0.094048138], "phase_degrees": [-31.986378, -98.147543]},
+              "model": {"percent": [0.059061055, 0.0056402431], "phase_degrees": [-46.839477, -55.657652]},
+              "model_gain_held": {"percent": [0.059035667, 0.0056245317], "phase_degrees": [-46.962385, -55.955727]}
+            }
+          ]
+        },
+        {
+          "attack_position": 0.5,
+          "release_position": 0,
+          "h2_h3_percent": {"hardware": [0.71129049, 4.3906245], "model": [0.78638708, 3.2798285], "model_gain_held": [0.13561302, 0.30374374]},
+          "h2_h3_phase_error_degrees": [-5.8943228, -33.947773],
+          "h2_h3_miss_percent": [0.61121005, 3.4559733],
+          "gain_movement_db": 1.1982952,
+          "onsets_db": 3.856584,
+          "recovery_rms_db": 1.1673342,
+          "recovery_mean_db": 0.152844,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [1.1533332, 10.207483], "phase_degrees": [80.675431, 61.778351]},
+              "model": {"percent": [1.802808, 8.6705658], "phase_degrees": [78.240112, 23.575054]},
+              "model_gain_held": {"percent": [0.34830855, 0.6930041], "phase_degrees": [-137.28567, 41.597579]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [0.61009802, 6.8499067], "phase_degrees": [79.73485, 54.758841]},
+              "model": {"percent": [0.9575813, 5.2841951], "phase_degrees": [65.304824, 19.32374]},
+              "model_gain_held": {"percent": [0.10611567, 0.44969821], "phase_degrees": [163.11051, 37.041343]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [0.98215804, 4.7620206], "phase_degrees": [78.133409, 43.257298]},
+              "model": {"percent": [0.96105907, 3.54481], "phase_degrees": [66.041824, 13.895421]},
+              "model_gain_held": {"percent": [0.14513181, 0.32490545], "phase_degrees": [89.943979, 25.237355]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [0.91758362, 3.9237376], "phase_degrees": [66.920756, 38.91205]},
+              "model": {"percent": [0.87400728, 2.590413], "phase_degrees": [57.124066, 12.987074]},
+              "model_gain_held": {"percent": [0.14036735, 0.27377974], "phase_degrees": [52.319925, 25.549935]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.54122282, 2.3557798], "phase_degrees": [54.036657, 31.550318]},
+              "model": {"percent": [0.41418698, 1.4234788], "phase_degrees": [48.126699, 8.5825928]},
+              "model_gain_held": {"percent": [0.093492593, 0.17500639], "phase_degrees": [162.41145, 20.206253]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.41551676, 1.6151566], "phase_degrees": [54.45568, 24.831829]},
+              "model": {"percent": [0.27886116, 0.9094698], "phase_degrees": [46.403086, 5.5325118]},
+              "model_gain_held": {"percent": [0.045731966, 0.12402582], "phase_degrees": [144.94035, 14.574747]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.35912098, 1.0202875], "phase_degrees": [33.689453, 16.585507]},
+              "model": {"percent": [0.2162057, 0.53586698], "phase_degrees": [27.539582, 2.6678319]},
+              "model_gain_held": {"percent": [0.070143169, 0.085786495], "phase_degrees": [-1.7080111, 8.5718154]}
+            }
+          ]
+        },
+        {
+          "attack_position": 0.5,
+          "release_position": 0.5,
+          "h2_h3_percent": {"hardware": [1.2216742, 0.5541786], "model": [0.47182338, 0.3640813], "model_gain_held": [0.13597969, 0.034112077]},
+          "h2_h3_phase_error_degrees": [-19.751688, -38.684972],
+          "h2_h3_miss_percent": [0.96477127, 0.48361833],
+          "gain_movement_db": 0.19893581,
+          "onsets_db": 1.8327918,
+          "recovery_rms_db": 1.6105005,
+          "recovery_mean_db": 0.31797172,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [1.6022459, 1.2790074], "phase_degrees": [75.093416, 49.561152]},
+              "model": {"percent": [1.1321004, 0.99984016], "phase_degrees": [44.171495, 10.765059]},
+              "model_gain_held": {"percent": [0.31372791, 0.072979809], "phase_degrees": [-65.888455, 13.915303]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [1.9569046, 0.90069458], "phase_degrees": [67.536742, 51.069142]},
+              "model": {"percent": [0.67642669, 0.58456628], "phase_degrees": [47.029252, 5.3663797]},
+              "model_gain_held": {"percent": [0.12018152, 0.048356273], "phase_degrees": [74.665496, 1.3030293]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [1.7678126, 0.61628566], "phase_degrees": [55.995109, 51.73199]},
+              "model": {"percent": [0.55788994, 0.39588998], "phase_degrees": [45.863311, 8.7746046]},
+              "model_gain_held": {"percent": [0.13562492, 0.036839488], "phase_degrees": [58.559646, 8.6726897]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [1.35812, 0.43535092], "phase_degrees": [50.763111, 37.816359]},
+              "model": {"percent": [0.47402347, 0.26880131], "phase_degrees": [42.1007, 10.650604]},
+              "model_gain_held": {"percent": [0.161002, 0.026562532], "phase_degrees": [48.327851, 16.94319]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.83833563, 0.28735329], "phase_degrees": [37.784402, 11.434038]},
+              "model": {"percent": [0.22245059, 0.14914681], "phase_degrees": [17.632448, 4.49713]},
+              "model_gain_held": {"percent": [0.10352641, 0.022613142], "phase_degrees": [-34.7448, -1.8936971]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.58537319, 0.2080479], "phase_degrees": [40.331993, -4.5190483]},
+              "model": {"percent": [0.12708643, 0.095920041], "phase_degrees": [51.494391, 2.3176807]},
+              "model_gain_held": {"percent": [0.049060017, 0.018236819], "phase_degrees": [115.84813, -8.580482]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.44292728, 0.15251048], "phase_degrees": [23.62703, -27.826681]},
+              "model": {"percent": [0.11278609, 0.054404508], "phase_degrees": [13.619944, -1.6812726]},
+              "model_gain_held": {"percent": [0.068735019, 0.013196477], "phase_degrees": [-3.8880552, -22.196558]}
+            }
+          ]
+        },
+        {
+          "attack_position": 0.5,
+          "release_position": 1,
+          "h2_h3_percent": {"hardware": [0.16447367, 0.13580731], "model": [0.13188623, 0.018387064], "model_gain_held": [0.13009739, 0.018389579]},
+          "h2_h3_phase_error_degrees": [-7.3286431, 7.8047095],
+          "h2_h3_miss_percent": [0.098245569, 0.13424477],
+          "gain_movement_db": 0.0031497914,
+          "onsets_db": 1.110672,
+          "recovery_rms_db": 1.3936031,
+          "recovery_mean_db": -0.43302921,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [0.47469003, 0.20261684], "phase_degrees": [-15.8235, -102.61453]},
+              "model": {"percent": [0.38801922, 0.053245974], "phase_degrees": [-20.743489, -98.024906]},
+              "model_gain_held": {"percent": [0.37708567, 0.05459161], "phase_degrees": [-24.21905, -121.13726]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [0.19223725, 0.17376527], "phase_degrees": [-86.301786, -95.977908]},
+              "model": {"percent": [0.13286803, 0.027574895], "phase_degrees": [-123.34734, -100.35939]},
+              "model_gain_held": {"percent": [0.13079601, 0.02729734], "phase_degrees": [-126.61562, -104.5174]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [0.1134676, 0.14777865], "phase_degrees": [98.54072, -99.871169]},
+              "model": {"percent": [0.081409724, 0.019713731], "phase_degrees": [102.02908, -78.845373]},
+              "model_gain_held": {"percent": [0.0805275, 0.019205882], "phase_degrees": [106.0506, -82.318503]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [0.14143103, 0.12181885], "phase_degrees": [12.17143, -88.674767]},
+              "model": {"percent": [0.10076568, 0.009756112], "phase_degrees": [12.902804, -77.980735]},
+              "model_gain_held": {"percent": [0.10089157, 0.0093058158], "phase_degrees": [13.145879, -81.223946]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.099339008, 0.10901023], "phase_degrees": [-105.29339, -94.98142]},
+              "model": {"percent": [0.10037901, 0.0075539447], "phase_degrees": [-109.96327, -66.717044]},
+              "model_gain_held": {"percent": [0.10102689, 0.0074945852], "phase_degrees": [-110.45629, -68.186088]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.066041708, 0.099115984], "phase_degrees": [171.02886, -95.148381]},
+              "model": {"percent": [0.06166418, 0.0057590998], "phase_degrees": [174.38782, -60.412117]},
+              "model_gain_held": {"percent": [0.06208507, 0.0057512194], "phase_degrees": [174.4605, -61.431969]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.06410904, 0.096545331], "phase_degrees": [18.322502, -97.4784]},
+              "model": {"percent": [0.058097781, 0.0051056948], "phase_degrees": [15.043825, -56.398164]},
+              "model_gain_held": {"percent": [0.058269017, 0.0050806], "phase_degrees": [15.107544, -56.920635]}
+            }
+          ]
+        },
+        {
+          "attack_position": 1,
+          "release_position": 0,
+          "h2_h3_percent": {"hardware": [0.1314527, 0.65268483], "model": [0.13536282, 0.72854363], "model_gain_held": [0.12641541, 0.082814559]},
+          "h2_h3_phase_error_degrees": [-13.52278, -26.90955],
+          "h2_h3_miss_percent": [0.12782156, 0.46405957],
+          "gain_movement_db": 0.31524984,
+          "onsets_db": 2.6533124,
+          "recovery_rms_db": 1.1450617,
+          "recovery_mean_db": -0.44291533,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [0.35277397, 1.5868269], "phase_degrees": [14.199471, 6.0613263]},
+              "model": {"percent": [0.38551923, 1.99306], "phase_degrees": [27.327087, -19.161891]},
+              "model_gain_held": {"percent": [0.36994419, 0.18423359], "phase_degrees": [-43.610293, -31.68925]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [0.13874838, 1.0258515], "phase_degrees": [-89.152752, 10.989846]},
+              "model": {"percent": [0.09597746, 1.1900479], "phase_degrees": [-20.195682, -18.871537]},
+              "model_gain_held": {"percent": [0.11985893, 0.12163816], "phase_degrees": [-127.97904, -28.104287]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [0.10493246, 0.77123599], "phase_degrees": [111.91343, 8.0858142]},
+              "model": {"percent": [0.13435095, 0.79579066], "phase_degrees": [59.469271, -18.87787]},
+              "model_gain_held": {"percent": [0.085719319, 0.10425744], "phase_degrees": [99.4334, -24.45095]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [0.11349652, 0.53957755], "phase_degrees": [62.144815, 12.249274]},
+              "model": {"percent": [0.14679819, 0.53005511], "phase_degrees": [23.670795, -17.178005]},
+              "model_gain_held": {"percent": [0.10202077, 0.068225226], "phase_degrees": [21.014739, -9.7730583]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.09113601, 0.31011548], "phase_degrees": [-122.24101, 5.3728779]},
+              "model": {"percent": [0.081961781, 0.29580036], "phase_degrees": [-85.88792, -17.894556]},
+              "model_gain_held": {"percent": [0.094928014, 0.045039943], "phase_degrees": [-120.58752, -10.432915]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.062020237, 0.20605859], "phase_degrees": [174.11868, -0.11121841]},
+              "model": {"percent": [0.031785059, 0.1851911], "phase_degrees": [167.64871, -18.091979]},
+              "model_gain_held": {"percent": [0.049485448, 0.032170271], "phase_degrees": [-177.95831, -11.622041]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.0570613, 0.12912775], "phase_degrees": [4.2309797, -7.8295537]},
+              "model": {"percent": [0.071147095, 0.10986037], "phase_degrees": [2.5836923, -17.657917]},
+              "model_gain_held": {"percent": [0.062951164, 0.024137293], "phase_degrees": [-7.0421517, -11.929137]}
+            }
+          ]
+        },
+        {
+          "attack_position": 1,
+          "release_position": 0.5,
+          "h2_h3_percent": {"hardware": [0.20980142, 0.43504968], "model": [0.13129732, 0.209308], "model_gain_held": [0.12952508, 0.037784108]},
+          "h2_h3_phase_error_degrees": [-15.055667, -19.431529],
+          "h2_h3_miss_percent": [0.16345793, 0.3258942],
+          "gain_movement_db": 0.081416341,
+          "onsets_db": 2.2983633,
+          "recovery_rms_db": 1.2896939,
+          "recovery_mean_db": -0.12081329,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [0.54805624, 1.073684], "phase_degrees": [18.613688, 5.0381062]},
+              "model": {"percent": [0.36255333, 0.6255234], "phase_degrees": [-15.539196, -13.355261]},
+              "model_gain_held": {"percent": [0.37620995, 0.095843968], "phase_degrees": [-54.077972, -28.100827]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [0.17222076, 0.63591069], "phase_degrees": [33.367519, 10.914825]},
+              "model": {"percent": [0.070195615, 0.31603231], "phase_degrees": [-132.81867, -16.440462]},
+              "model_gain_held": {"percent": [0.11725848, 0.046769952], "phase_degrees": [-138.12206, -42.418522]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [0.270598, 0.41303634], "phase_degrees": [69.15583, 3.7814381]},
+              "model": {"percent": [0.13182543, 0.20992316], "phase_degrees": [74.803594, -18.956403]},
+              "model_gain_held": {"percent": [0.088383595, 0.042292013], "phase_degrees": [102.06361, -36.798122]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [0.19697142, 0.39100288], "phase_degrees": [45.573611, -5.6689687]},
+              "model": {"percent": [0.15306044, 0.15090196], "phase_degrees": [31.07815, -17.138338]},
+              "model_gain_held": {"percent": [0.10735783, 0.028904742], "phase_degrees": [29.329077, -29.492223]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.10066389, 0.23579531], "phase_degrees": [-15.85166, -11.68284]},
+              "model": {"percent": [0.088951723, 0.081174155], "phase_degrees": [-87.014484, -12.191109]},
+              "model_gain_held": {"percent": [0.097611915, 0.021115329], "phase_degrees": [-110.09273, -18.671778]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.062854787, 0.16953352], "phase_degrees": [120.23374, -19.313082]},
+              "model": {"percent": [0.042072012, 0.051205125], "phase_degrees": [163.32945, -12.320815]},
+              "model_gain_held": {"percent": [0.054820154, 0.016805984], "phase_degrees": [174.54148, -20.309178]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.11724483, 0.12638499], "phase_degrees": [9.5637207, -35.923972]},
+              "model": {"percent": [0.070422724, 0.030395896], "phase_degrees": [-0.78172071, -11.537992]},
+              "model_gain_held": {"percent": [0.065033611, 0.012756767], "phase_degrees": [-3.5896074, -19.470824]}
+            }
+          ]
+        },
+        {
+          "attack_position": 1,
+          "release_position": 1,
+          "h2_h3_percent": {"hardware": [0.14772429, 0.13215972], "model": [0.12511852, 0.025754739], "model_gain_held": [0.12809397, 0.017720391]},
+          "h2_h3_phase_error_degrees": [-4.50855, 49.557433],
+          "h2_h3_miss_percent": [0.082794637, 0.13192617],
+          "gain_movement_db": 0.011936228,
+          "onsets_db": 1.3801444,
+          "recovery_rms_db": 1.3427929,
+          "recovery_mean_db": 0.53079865,
+          "by_frequency": [
+            {
+              "hz": 30,
+              "hardware": {"percent": [0.44799857, 0.21786436], "phase_degrees": [-15.122616, -84.808701]},
+              "model": {"percent": [0.36504566, 0.10310555], "phase_degrees": [-27.630146, -25.079511]},
+              "model_gain_held": {"percent": [0.3676819, 0.050519258], "phase_degrees": [-54.034178, -83.341495]}
+            },
+            {
+              "hz": 40,
+              "hardware": {"percent": [0.10254001, 0.15370592], "phase_degrees": [-147.62686, -111.84813]},
+              "model": {"percent": [0.10797296, 0.025988281], "phase_degrees": [-132.92291, -83.695376]},
+              "model_gain_held": {"percent": [0.12638293, 0.025006367], "phase_degrees": [-139.97096, -113.1823]}
+            },
+            {
+              "hz": 50,
+              "hardware": {"percent": [0.12687899, 0.14528546], "phase_degrees": [102.30046, -103.64964]},
+              "model": {"percent": [0.081930467, 0.023289692], "phase_degrees": [103.64656, -71.683033]},
+              "model_gain_held": {"percent": [0.084255221, 0.021236396], "phase_degrees": [112.35578, -82.745079]}
+            },
+            {
+              "hz": 60,
+              "hardware": {"percent": [0.11212942, 0.11947398], "phase_degrees": [30.129084, -98.327232]},
+              "model": {"percent": [0.10178194, 0.0098874762], "phase_degrees": [27.77883, -81.85752]},
+              "model_gain_held": {"percent": [0.09746624, 0.0097864598], "phase_degrees": [29.5798, -94.507537]}
+            },
+            {
+              "hz": 80,
+              "hardware": {"percent": [0.1016069, 0.10534928], "phase_degrees": [-115.27732, -94.328454]},
+              "model": {"percent": [0.098976357, 0.00702881], "phase_degrees": [-115.029, -56.664231]},
+              "model_gain_held": {"percent": [0.1000776, 0.0066607097], "phase_degrees": [-116.8493, -60.979793]}
+            },
+            {
+              "hz": 100,
+              "hardware": {"percent": [0.070057143, 0.0942308], "phase_degrees": [177.1535, -95.88184]},
+              "model": {"percent": [0.060537593, 0.0061721095], "phase_degrees": [177.31722, -60.269275]},
+              "model_gain_held": {"percent": [0.061491107, 0.006064677], "phase_degrees": [177.44062, -62.562165]}
+            },
+            {
+              "hz": 130,
+              "hardware": {"percent": [0.072858965, 0.089208225], "phase_degrees": [1.6055613, -98.090047]},
+              "model": {"percent": [0.059584682, 0.0048112501], "phase_degrees": [-5.5244801, -50.76213]},
+              "model_gain_held": {"percent": [0.059302768, 0.0047688697], "phase_degrees": [-5.616257, -51.812515]}
+            }
+          ]
+        }
+      ]
+    },
+    "training": {
+      "constants": {
+        "a0": 1.8e-05,
+        "a2": 0.00412801,
+        "a4": 0.0576326,
+        "r0": 0.00402892,
+        "r2": 0.0684686,
+        "r4": 0.977276,
+        "on": 0.00172234,
+        "off": 0.00729345,
+        "beta": 0,
+        "slow": 2,
+        "lpf": 20000,
+        "ka": 1,
+        "kr": 1,
+        "knee": 24.1006,
+        "s2": 0.577639,
+        "sb": 0.0399964,
+        "offset": 13.061,
+        "gamma": 1,
+        "rr2": 0,
+        "rr6": 5000,
+        "rr10": 10000,
+        "vk": 0,
+        "neg": 0.938687,
+        "rk": 5.45537
+      },
+      "envelope_rms_db": 0.7640143,
+      "envelope_rms_db_by_timing": [0.59298389, 0.79862681, 1.0120713, 0.63165558, 0.69341101, 0.73356217, 0.64088016, 0.74723029, 0.92409538],
+      "envelope_rms_db_by_threshold": [0.3370054, 0.62557816, 0.90654219, 1.0045441],
+      "envelope_rms_db_by_ratio": [0.68108311, 0.73621196, 0.86334705],
+      "onsets_db": 2.0340559,
+      "steady_tones_db": 0.6064943,
+      "slowest_release_seconds": 5.3516702
+    },
+    "test": {
+      "constants": {
+        "a0": 1.8e-05,
+        "a2": 0.00412801,
+        "a4": 0.0576326,
+        "r0": 0.00402892,
+        "r2": 0.0684686,
+        "r4": 0.977276,
+        "on": 0.00172234,
+        "off": 0.00729345,
+        "beta": 0,
+        "slow": 2,
+        "lpf": 20000,
+        "ka": 1,
+        "kr": 1,
+        "knee": 24.1006,
+        "s2": 0.577639,
+        "sb": 0.0399964,
+        "offset": 13.061,
+        "gamma": 1,
+        "rr2": 0,
+        "rr6": 5000,
+        "rr10": 10000,
+        "vk": 0,
+        "neg": 0.938687,
+        "rk": 5.45537
+      },
+      "envelope_rms_db": 0.81829741,
+      "envelope_rms_db_by_timing": [0.5764456, 1.0920074, 0.81701569, 0.60040608, 0.8291186, 0.63706858, 0.63599601, 0.786666, 1.1688114],
+      "envelope_rms_db_by_threshold": [0.43942282, 0.66419202, 0.96186722, 1.0619767],
+      "envelope_rms_db_by_ratio": [0.75972337, 0.78112564, 0.90659732],
+      "onsets_db": 1.6717612,
+      "steady_tones_db": 0.6064943,
+      "slowest_release_seconds": 5.3516702
+    }
+  },
+  "other_figures": {
+    "frequency_response": {
+      "pole_fit_rms_db": 0.014,
+      "pole_hz": 31800,
+      "range_hz": [1500, 20500],
+      "model_minus_hardware_db": {
+        "hz": [100, 1000, 2000, 5000, 8000, 10000, 12500, 16000, 18000, 20000],
+        "without_compression": [0.03, 0.0, 0.0, 0.02, 0.01, 0.0, -0.01, -0.01, 0.02, 0.06],
+        "at_threshold_0_dbu": [0.03, 0.0, 0.0, -0.11, -0.21, -0.23, -0.2, -0.08, -0.01, 0.04]
+      },
+      "note": "Sweep A of the training part, 4x Oversampling, 2027-01-01. Judge the filters without compression (threshold 20 dBu): at 0 dBu the model already compresses this sweep a little, which looks like a dip.",
+      "how": "The hidden test [colour] renders (EBURKLANGOPTO_DATA, EBURKLANGOPTO_COLOUR_OUT, EBURKLANGOPTO_COLOUR_SPLIT=train, EBURKLANGOPTO_COLOUR_ROWS=27, EBURKLANGOPTO_COLOUR_SECONDS=41, EBURKLANGOPTO_COLOUR_THRESHOLD=20); tools/dataset/response.py compares"
+    },
+    "fix_2a": {
+      "frozen_rms_db": 0.885,
+      "frozen_after_drops_rms_db": 0.718,
+      "numbers": "tools/fit/opto2a_frozen.txt",
+      "note": "Against the LA-2A recordings of the same dataset; baseline.py doesn't repeat it"
+    }
+  },
+  "tried": [
+    {
+      "what": "Detector after the attenuator (feedback)",
+      "result": "Test 1.09 dB against 0.94 dB, each fitted, November 2026",
+      "verdict": "Worse on steady levels and on movement",
+      "repeat": "--topology fb with a new fit"
+    },
+    {
+      "what": "The attenuator network of the circuit, detector tapping it",
+      "result": "Test 0.9265 dB. Against the fit of that time: slightly better on training (1.047 against 1.058 dB), worse on test (0.927 against 0.897 dB)",
+      "verdict": "Worse on unseen recordings",
+      "repeat": "baseline.py compare --final -- --topology net"
+    },
+    {
+      "what": "A slow memory in the cell in Manual timing",
+      "result": "Fits to zero; a fraction of 0.05 costs 0.006 dB, 0.15 costs 0.05 dB",
+      "verdict": "The recordings show none"
+    },
+    {
+      "what": "Detector with less treble (4 kHz low-pass)",
+      "result": "0.13 dB worse in the first fit; 0.9568 dB on test with today's constants",
+      "verdict": "The detector is flat",
+      "repeat": "baseline.py compare -- --set lpf=4000"
+    },
+    {
+      "what": "Fitting bass and envelope only",
+      "result": "Test 0.779 dB, but the slowest release took 2.6 s, the steady tones missed their limit of 0.65 dB, and fast attacks came out about 2 dB too loud",
+      "verdict": "A better total hid worse parts"
+    },
+    {
+      "what": "A shorter opto release, about 20 %",
+      "result": "Third harmonic at attack 0.5, release 0: 3.92 % (hardware 4.39), but 4.84 % at attack 0 (hardware 4.54)",
+      "verdict": "Closes one gap, opens another"
+    },
+    {
+      "what": "A stronger difference between the detector's half cycles",
+      "result": "Second harmonic at the middle settings 0.76 % (hardware 1.22), but 2.31 and 1.47 % at the fastest release (hardware 1.18 and 0.71)",
+      "verdict": "Closes one gap, opens another"
+    },
+    {
+      "what": "A faster middle attack",
+      "result": "3.53 % third and 0.53 % second harmonic, onsets worse",
+      "verdict": "Too little, at a cost"
+    },
+    {
+      "what": "Attack slows down for large jumps",
+      "result": "Combined training error 1.309 against 1.378, onsets 2.02 against 2.22 dB, third harmonic 2.68 against 3.02 % (hardware 4.39)",
+      "verdict": "Moves the harmonic the wrong way"
+    },
+    {"what": "Attack differs per half cycle", "result": "Combined training error 1.377 against 1.378", "verdict": "No effect"},
+    {"what": "Both of these together", "result": "Combined training error 1.332", "verdict": "No better than the first alone"},
+    {
+      "what": "Attack faster under compression",
+      "result": "Fits to 27 % per 10 dB; combined 1.370; third harmonic 3.12 %, second 0.35 %",
+      "verdict": "Harmonics move by 0.1 points at most"
+    },
+    {
+      "what": "A cell whose speed depends on its light",
+      "result": "Fits to 21 % slower per 10 dB; combined 1.377; 2.93 and 0.34 %",
+      "verdict": "Harmonics move by 0.1 points at most"
+    },
+    {
+      "what": "More distortion at deep gain reduction",
+      "result": "The hardware's rising residue is a constant floor of about -85 dBFS in the recordings",
+      "verdict": "Noise, not colour; nothing to model"
+    }
+  ]
+}
