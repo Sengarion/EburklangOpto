@@ -25,6 +25,7 @@
 //
 // Usage:
 //   eburklangopto-fit <data/converted> eval [options]   evaluate one parameter set, per-row table
+//   eburklangopto-fit <data/converted> bass [options]   the bass sweep's harmonics with the gain live and held
 //   eburklangopto-fit <data/converted> fit  [options]   Nelder-Mead from the given parameter set
 // Options:
 //   --topology ff|fb|net     detector before (ff) or after (fb) the attenuator, or the service
@@ -49,6 +50,7 @@
 //     frozen <manifest> [train|test]   scores with those numbers; nothing is matched or searched
 //                                      (docs/VALIDATION.md, OptoReleaseFit.h, OptoReleaseScore.h)
 
+#include "dsp/AudioPath.h"
 #include "dsp/Calibration.h"
 #include "dsp/ControlPath.h"
 #include "dsp/GainComputer.h"
@@ -70,6 +72,7 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <numeric>
 #include <optional>
 #include <sstream>
@@ -360,9 +363,10 @@ void scoreFineDetail(const Row& row, const std::vector<double>& output, const Fi
         }
 }
 
-/** Runs one row; returns its score. trace, if given, receives one line per frame. */
+/** Runs one row; returns its score. trace, if given, receives one line per frame, gainDb the gain
+    of every sample. */
 Score evaluateRow(const Row& row, const Params& p, long samples, const FinePlaces& places,
-                  std::ostream* trace = nullptr)
+                  std::ostream* trace = nullptr, std::vector<double>* gainDb = nullptr)
 {
     dsp::ControlSettings s;
     s.thresholdDbfs = row.thresholdDbu - p.datasetOffsetDbu;
@@ -391,6 +395,9 @@ Score evaluateRow(const Row& row, const Params& p, long samples, const FinePlace
         const double x = static_cast<double>(row.x[i]);
         double gain = 1.0;
         path.process(&x, 1, &gain, 1);
+
+        if (gainDb != nullptr)
+            gainDb->push_back(20.0 * std::log10(gain));
 
         const double predicted = row.referenceGain * gain * x;
         const double measured = static_cast<double>(row.y[i + 1]);
@@ -463,6 +470,145 @@ std::optional<double> totalRms(const std::vector<Score>& scores)
     }
 
     return rootMean(ss, static_cast<double>(frames));
+}
+
+//==============================================================================
+// "bass": where the sweep's harmonics come from. The same recordings twice through the plugin's own
+// tubes and transformers: with the gain as the detector moves it, and with its movement within a
+// cycle taken out. What the second still has isn't made by the gain.
+
+struct BassSums
+{
+    std::array<double, 2> hardware{}, live{}, held{}; ///< H2 and H3, %
+    double ripple = 0.0;                              ///< of the live gain, dB peak to peak
+    int windows = 0;
+    double onsetError = 0.0;
+    int onsetBins = 0;
+};
+
+/** The mean over one period around every sample, twice: nothing of the period or its harmonics is left. */
+std::vector<double> withoutRipple(std::vector<double> v, double hz)
+{
+    const long half = std::lround(0.5 * sampleRate / hz), n = static_cast<long>(v.size());
+
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        std::vector<double> sums(v.size() + 1);
+        for (std::size_t i = 0; i < v.size(); ++i)
+            sums[i + 1] = sums[i] + v[i];
+
+        for (long i = 0; i < n; ++i)
+        {
+            const long from = std::max(0L, i - half), to = std::min(n, i + half);
+            v[static_cast<std::size_t>(i)] = (sums[static_cast<std::size_t>(to)] - sums[static_cast<std::size_t>(from)]) /
+                                             static_cast<double>(to - from);
+        }
+    }
+
+    return v;
+}
+
+void addBass(const Row& row, const Params& p, const std::vector<double>& gainDb, const FinePlaces& places,
+             BassSums& sums)
+{
+    const double level = dsp::dbToGain(p.datasetOffsetDbu - dsp::Calibration::dbuAtZeroDbfs);
+
+    for (std::size_t w = 0; w < places.sweep.size(); ++w)
+    {
+        const auto& window = places.sweep[w];
+        const long lead = static_cast<long>(0.7 * sampleRate), from = window.begin() - lead;
+        const auto count = static_cast<std::size_t>(lead + window.length());
+        // 0.1 s more than analysed, so that the means have their whole period.
+        const std::vector<double> live(gainDb.begin() + from, gainDb.begin() + from + static_cast<long>(count) + 4800);
+        const auto held = withoutRipple(live, fine::sweepHz[w]);
+
+        const auto harmonics = [&](const std::vector<double>& gain)
+        {
+            dsp::AudioPath path;
+            path.prepare(sampleRate);
+            std::vector<double> out(count);
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                path.inputStage(level * static_cast<double>(row.x[from + static_cast<long>(i)]));
+                out[i] = path.outputStages(dsp::dbToGain(gain[i]), 1.0);
+            }
+            return window.analyse(out.data() + lead);
+        };
+
+        const std::vector<double> measured(row.y + window.begin() + 1, row.y + window.begin() + 1 + window.length());
+        const auto hardware = window.analyse(measured.data()), moving = harmonics(live), still = harmonics(held);
+
+        for (std::size_t h = 0; h < 2; ++h)
+        {
+            sums.hardware[h] += 100.0 * std::abs(hardware[h]);
+            sums.live[h] += 100.0 * std::abs(moving[h]);
+            sums.held[h] += 100.0 * std::abs(still[h]);
+        }
+
+        double low = 1.0e9, high = -1.0e9;
+        for (std::size_t i = static_cast<std::size_t>(lead); i < count; ++i)
+        {
+            low = std::min(low, live[i] - held[i]);
+            high = std::max(high, live[i] - held[i]);
+        }
+        sums.ripple += high - low;
+        ++sums.windows;
+    }
+}
+
+void runBass(const std::vector<Row>& rows, const Params& p, long samples, int threads, const FinePlaces& places)
+{
+    std::array<BassSums, 9> pairs;
+    std::array<std::mutex, 9> locks;
+    std::atomic<std::size_t> next{0};
+    std::vector<std::thread> pool;
+
+    for (int t = 0; t < threads; ++t)
+        pool.emplace_back(
+            [&]
+            {
+                for (std::size_t i = next++; i < rows.size(); i = next++)
+                {
+                    if (rows[i].thresholdDbu >= -15.0)
+                        continue;
+
+                    BassSums sums;
+                    std::vector<double> gainDb;
+                    const auto score = evaluateRow(rows[i], p, samples, places, nullptr, &gainDb);
+                    addBass(rows[i], p, gainDb, places, sums);
+
+                    const auto pair = static_cast<std::size_t>(rows[i].attackIndex * 3 + rows[i].releaseIndex);
+                    const std::lock_guard lock(locks[pair]);
+                    for (std::size_t h = 0; h < 2; ++h)
+                    {
+                        pairs[pair].hardware[h] += sums.hardware[h];
+                        pairs[pair].live[h] += sums.live[h];
+                        pairs[pair].held[h] += sums.held[h];
+                    }
+                    pairs[pair].ripple += sums.ripple;
+                    pairs[pair].windows += sums.windows;
+                    pairs[pair].onsetError += score.onsetError;
+                    pairs[pair].onsetBins += score.onsetBins;
+                }
+            });
+
+    for (auto& t : pool)
+        t.join();
+
+    std::printf("Bass sweep, 30 to 130 Hz, thresholds -20 and -30 dBu. Gain live: as the detector moves it; held: without\n"
+                "its movement within a cycle. Both through the plugin's tubes and transformers.\n"
+                "attack release |  H2 %%: hardware  live  held |  H3 %%: hardware  live  held | ripple dB p-p | onsets dB\n");
+    const std::array<const char*, 3> names{"fast  ", "middle", "slow  "};
+
+    for (std::size_t k = 0; k < pairs.size(); ++k)
+    {
+        const auto& s = pairs[k];
+        const double n = std::max(1, s.windows);
+        std::printf("%s %s  |        %5.2f  %5.2f %5.2f |        %5.2f  %5.2f %5.2f |         %5.2f |   %s\n",
+                    names[k / 3], names[k % 3], s.hardware[0] / n, s.live[0] / n, s.held[0] / n, s.hardware[1] / n,
+                    s.live[1] / n, s.held[1] / n, s.ripple / n,
+                    optofit::text(rootMean(s.onsetError, s.onsetBins), "%5.2f").c_str());
+    }
 }
 
 //==============================================================================
@@ -940,7 +1086,7 @@ int main(int argc, char** argv)
     {
         if (argc < 3)
         {
-            std::cerr << "usage: eburklangopto-fit <data/converted> eval|fit [options]\n";
+            std::cerr << "usage: eburklangopto-fit <data/converted> eval|bass|fit [options]\n";
             return 1;
         }
 
@@ -1074,8 +1220,17 @@ int main(int argc, char** argv)
             return 0;
         }
 
+        if (mode == "bass")
+        {
+            if (places.sweep.empty())
+                throw std::runtime_error("bass needs --split train and --seconds 40 or more");
+
+            runBass(rows, fromVector(startVector, topology), samples, threads, places);
+            return 0;
+        }
+
         if (mode != "fit")
-            throw std::runtime_error("mode must be eval or fit");
+            throw std::runtime_error("mode must be eval, bass or fit");
 
         // Free parameters in log space. The scale law and the per-index times exclude each other.
         const std::vector<const char*> perIndex{"a0", "a2", "a4", "r0", "r2", "r4"};

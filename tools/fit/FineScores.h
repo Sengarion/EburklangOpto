@@ -185,7 +185,10 @@ private:
     std::vector<std::vector<double>> dual;
 };
 
-/** Windows on the training split's loud sweep (x: any row's input), around 30...130 Hz. */
+/** Where the sweep is analysed. */
+constexpr std::array<double, 7> sweepHz{30.0, 40.0, 50.0, 60.0, 80.0, 100.0, 130.0};
+
+/** Windows on the training split's loud sweep (x: any row's input), at sweepHz. */
 inline std::vector<HarmonicWindow> sweepWindows(const float* x)
 {
     constexpr long start = static_cast<long>(35.9 * fs);
@@ -209,7 +212,7 @@ inline std::vector<HarmonicWindow> sweepWindows(const float* x)
 
     std::vector<HarmonicWindow> windows;
 
-    for (const double hz : {30.0, 40.0, 50.0, 60.0, 80.0, 100.0, 130.0})
+    for (const double hz : sweepHz)
     {
         constexpr std::size_t span = 1200; // the frequency, averaged over 50 ms
         std::size_t k = 4000;

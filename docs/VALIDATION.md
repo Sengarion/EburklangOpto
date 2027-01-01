@@ -139,6 +139,31 @@ Two mechanisms in which the gain reduction already present changes the speed wer
 Neither moves the harmonics towards the hardware by more than 0.1 points. Nothing was adopted. The test recordings weren't used for any of
 this.
 
+### The same bass with the gain held
+
+`eburklangopto-fit data/converted bass` sends the recordings through the plugin's tubes and transformers twice: with the gain as the
+detector moves it (live), and with its movement within a cycle taken out (held). In %, with the movement in dB from peak to peak, and
+the error of the first 30 ms after onsets:
+
+| Attack / Release | Second: hardware | live | held | Third: hardware | live | held | Gain movement | Onsets |
+|---|---|---|---|---|---|---|---|---|
+| Fastest / fastest | 1.18 | 1.23 | 0.15 | 4.54 | 3.96 | 0.26 | 1.52 dB | 2.48 dB |
+| Fastest / middle | 1.20 | 0.95 | 0.14 | 0.48 | 0.49 | 0.03 | 0.35 dB | 2.17 dB |
+| Fastest / slowest | 0.14 | 0.13 | 0.13 | 0.14 | 0.02 | 0.02 | 0.00 dB | 1.80 dB |
+| Middle / fastest | 0.71 | 0.79 | 0.14 | 4.39 | 3.28 | 0.30 | 1.20 dB | 3.86 dB |
+| Middle / middle | 1.22 | 0.47 | 0.14 | 0.55 | 0.36 | 0.03 | 0.20 dB | 1.83 dB |
+| Middle / slowest | 0.16 | 0.13 | 0.13 | 0.14 | 0.02 | 0.02 | 0.00 dB | 1.11 dB |
+| Slowest / fastest | 0.13 | 0.14 | 0.13 | 0.65 | 0.73 | 0.08 | 0.32 dB | 2.65 dB |
+| Slowest / middle | 0.21 | 0.13 | 0.13 | 0.44 | 0.21 | 0.04 | 0.08 dB | 2.30 dB |
+| Slowest / slowest | 0.15 | 0.13 | 0.13 | 0.13 | 0.03 | 0.02 | 0.01 dB | 1.38 dB |
+
+The hardware's gain can't be held, but its slowest Release comes close, and there its second harmonic is the model's. So the tubes and
+transformers aren't what is missing: the gain has to move differently within the cycle. The hardware's third harmonic has a floor of
+about 0.14 % that the model lacks (0.02 %). The setting with the largest gap in the third harmonic, middle / fastest, also has the
+largest onset error, so a change there has to be judged by both. These are training recordings; no constant was changed.
+
+The live figures differ from the first table by up to 0.05 points because that one leaves the tubes and transformers out.
+
 ## Numerical accuracy of the photocell
 
 `Tests/dsp/PhotocellReferenceTests.cpp` solves the same equations with a fourth-order Runge-Kutta method and an exact inversion. The
@@ -150,6 +175,7 @@ The recordings aren't in this repository: see [DATASET_SOURCE.md](DATASET_SOURCE
 
 ```bash
 build/eburklangopto-fit data/converted eval --split test --seconds 61
+build/eburklangopto-fit data/converted bass
 build/eburklangopto-fit <LA-2A data> opto2a frozen tools/fit/opto2a_frozen.txt
 build/eburklangopto-fit <LA-2A data> opto2a matched test
 ```
