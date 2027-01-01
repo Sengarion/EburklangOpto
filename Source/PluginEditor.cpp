@@ -1135,7 +1135,8 @@ EburklangOptoAudioProcessorEditor::EburklangOptoAudioProcessorEditor(EburklangOp
     addAndMakeVisible(*sourceToggle);
     addAndMakeVisible(*matchToggle);
     addAndMakeVisible(vu);
-    addAndMakeVisible(drawer); // after the panel's controls, so it covers them when open
+    addAndMakeVisible(drawer);
+    drawer.onOpenChange = [this] { updateSize(); };
 
     settingsMenu.onRedraw = [this]
     {
@@ -1153,7 +1154,7 @@ EburklangOptoAudioProcessorEditor::EburklangOptoAudioProcessorEditor(EburklangOp
         needle.zeta, eburklangopto::dsp::VUConstants::riseFraction,
         eburklangopto::dsp::VUConstants::riseSeconds);
 
-    setSize(editorWidth, editorHeight);
+    updateSize();
     lastTick = juce::Time::getMillisecondCounterHiRes();
     startTimerHz(60);
 }
@@ -1271,7 +1272,12 @@ void EburklangOptoAudioProcessorEditor::resized()
                      .withCentre(vuCentre)
                      .getSmallestIntegerContainer());
 
-    drawer.place(drawerLeft, drawerWidth, editorHeight);
+    drawer.place(editorWidth, editorHeight);
+}
+
+void EburklangOptoAudioProcessorEditor::updateSize()
+{
+    setSize(editorWidth, editorHeight + (drawer.isOpen() ? drawer.bodyHeight : 0));
 }
 
 void EburklangOptoAudioProcessorEditor::paint(juce::Graphics& g)
@@ -1288,12 +1294,13 @@ void EburklangOptoAudioProcessorEditor::paint(juce::Graphics& g)
         paintPanel(layer);
     }
 
-    g.drawImage(panelCache, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+    g.drawImage(panelCache, juce::Rectangle<int>(editorWidth, editorHeight).toFloat(),
+                juce::RectanglePlacement::stretchToFit);
 }
 
 void EburklangOptoAudioProcessorEditor::paintPanel(juce::Graphics& g)
 {
-    const auto bounds = getLocalBounds().toFloat();
+    const auto bounds = juce::Rectangle<int>(editorWidth, editorHeight).toFloat();
 
     if (!lookAndFeel.images->drawOnce(g, "faceplate", bounds))
     {

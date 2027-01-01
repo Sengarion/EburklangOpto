@@ -609,14 +609,13 @@ AnalysisDrawer::AnalysisDrawer(EburklangOptoAudioProcessor& owner)
     addChildComponent(gainReduction);
     setRepaintsOnMouseActivity(false);
     page = std::clamp(processor.drawerPage.load(), 1, 2);
-    const bool open = processor.drawerView.load() != 0;
-    amount = target = open ? 1.0f : 0.0f;
+    open = processor.drawerView.load() != 0;
     updateViews();
 }
 
 juce::Rectangle<int> AnalysisDrawer::tabArea() const
 {
-    return {tabCentreX - baseX - tabWidth / 2, 0, tabWidth, tabHeight};
+    return {tabCentreX - tabWidth / 2, 0, tabWidth, tabHeight};
 }
 
 juce::Rectangle<int> AnalysisDrawer::pageArea(int index) const
@@ -627,26 +626,16 @@ juce::Rectangle<int> AnalysisDrawer::pageArea(int index) const
     return {x, tabHeight + 4 + 3, index == 0 ? 96 : 128, 22};
 }
 
-void AnalysisDrawer::place(int x, int width, int editorHeight)
+void AnalysisDrawer::place(int panelWidth, int panelHeight)
 {
-    baseX = x;
-    baseWidth = width;
-    editorH = editorHeight;
-    applyPosition();
+    setBounds(0, panelHeight - tabHeight, panelWidth, tabHeight + bodyHeight);
     const auto body = bodyArea().reduced(6, 4);
     harmonics.setBounds(body);
     gainReduction.setBounds(body);
 }
 
-void AnalysisDrawer::applyPosition()
-{
-    const int y = editorH - tabHeight - juce::roundToInt(amount * static_cast<float>(bodyHeight));
-    setBounds(baseX, y, baseWidth, tabHeight + bodyHeight);
-}
-
 void AnalysisDrawer::updateViews()
 {
-    const bool open = target > 0.5f;
     processor.drawerPage.store(page);
     processor.drawerView.store(open ? page : 0);
     harmonics.setVisible(page == 1);
@@ -662,45 +651,21 @@ void AnalysisDrawer::setPage(int newPage)
     updateViews();
 }
 
-void AnalysisDrawer::setOpen(bool open, bool animate)
+void AnalysisDrawer::setOpen(bool shouldBeOpen)
 {
-    const float t = open ? 1.0f : 0.0f;
-
-    if (std::abs(t - target) < 0.5f && (!animate || std::abs(amount - t) < 1.0e-6f))
+    if (open == shouldBeOpen)
         return;
 
-    target = t;
+    open = shouldBeOpen;
     updateViews();
 
-    if (animate)
-    {
-        from = amount;
-        animationStart = juce::Time::getMillisecondCounterHiRes();
-        startTimerHz(60);
-    }
-    else
-    {
-        stopTimer();
-        amount = target;
-        applyPosition();
-    }
-}
-
-void AnalysisDrawer::timerCallback()
-{
-    const double t = std::clamp(
-        (juce::Time::getMillisecondCounterHiRes() - animationStart) / 180.0, 0.0, 1.0);
-    const float eased = 1.0f - static_cast<float>(std::pow(1.0 - t, 3.0)); // ease out
-    amount = from + (target - from) * eased;
-    applyPosition();
-
-    if (t >= 1.0)
-        stopTimer();
+    if (onOpenChange)
+        onOpenChange();
 }
 
 bool AnalysisDrawer::hitTest(int x, int y)
 {
-    return tabArea().contains(x, y) || (amount > 0.0f && bodyArea().contains(x, y));
+    return tabArea().contains(x, y) || (open && bodyArea().contains(x, y));
 }
 
 void AnalysisDrawer::mouseUp(const juce::MouseEvent& e)
@@ -709,7 +674,7 @@ void AnalysisDrawer::mouseUp(const juce::MouseEvent& e)
         return;
 
     if (tabArea().contains(e.getPosition()))
-        setOpen(!isOpen(), true);
+        setOpen(!isOpen());
     else if (isOpen())
         for (int i = 0; i < 2; ++i)
             if (pageArea(i).contains(e.getPosition()))
@@ -744,14 +709,11 @@ void AnalysisDrawer::paint(juce::Graphics& g)
     const auto tab = tabArea().toFloat();
     const bool overTab = isMouseOver(true) && tabArea().contains(getMouseXYRelative());
 
-    // The drawer: rounded top corners, a light outline; it runs on below the editor's edge.
-    juce::Path shape;
-    shape.addRoundedRectangle(body.getX() + 0.5f, body.getY() + 0.5f, body.getWidth() - 1.0f,
-                              body.getHeight() + 8.0f, 6.0f, 6.0f, true, true, false, false);
+    // The drawer: the whole strip beneath the panel, a light line along its top.
     g.setColour(background);
-    g.fillPath(shape);
+    g.fillRect(body);
     g.setColour(outline);
-    g.strokePath(shape, juce::PathStrokeType(1.0f));
+    g.fillRect(body.withHeight(1.0f));
 
     // The tab, joined to the drawer's top edge.
     const auto tabFill = overTab ? background.brighter(0.12f) : background;
@@ -765,9 +727,9 @@ void AnalysisDrawer::paint(juce::Graphics& g)
     g.setColour(tabFill); // open the outline under the tab
     g.fillRect(tab.getX() + 1.0f, body.getY() - 0.5f, tab.getWidth() - 2.0f, 2.0f);
 
-    // Chevron: up when closed, down when open.
+    // Chevron: down to open, up to close.
     const float cx = tab.getCentreX(), cy = tab.getCentreY() + 1.0f, w = 9.0f, h = 3.5f;
-    const float dir = isOpen() ? 1.0f : -1.0f;
+    const float dir = isOpen() ? -1.0f : 1.0f;
     juce::Path c;
     c.startNewSubPath(cx - w, cy - dir * h);
     c.lineTo(cx, cy + dir * h);

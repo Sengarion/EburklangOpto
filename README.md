@@ -13,7 +13,7 @@ tube opto compressor.
 - **Four stereo modes:** Linked, Dual Mono, Mid/Side and Mono. External sidechain and a sidechain low cut.
 - **Every instance is slightly different.** Each one draws two of 25 modelled units, one per channel. Tolerance at 0 % makes them all
   identical.
-- **Input Drive, Heat, Mix and Level Match**, a VU meter, and a drawer with harmonics and gain reduction displays.
+- **Input Drive, Heat, Mix and Level Match**, a VU meter, and harmonics and gain reduction displays that open beneath the panel.
 
 ## Requirements
 

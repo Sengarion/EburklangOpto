@@ -254,6 +254,7 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
 
+    /** The panel. With the analysis drawer open, the editor is AnalysisDrawer::bodyHeight taller. */
     static constexpr int editorWidth = 1100;
     static constexpr int editorHeight = 420;
 
@@ -263,10 +264,6 @@ public:
     const eburklangopto::ui::VuMeter& getVuMeter() const noexcept { return vu; }
     eburklangopto::ui::AnalysisDrawer& getDrawer() noexcept { return drawer; }
     eburklangopto::ui::SettingsMenu& getSettingsMenu() noexcept { return settingsMenu; }
-
-    /** The drawer's span: the faceplate between the rack ears. */
-    static constexpr int drawerLeft = 36;
-    static constexpr int drawerWidth = editorWidth - 2 * drawerLeft;
 
 private:
     struct NeedleMechanics
@@ -283,6 +280,7 @@ private:
     void updateTimingLock();
     void updateOversamplingStatus();
     void updateUnits();
+    void updateSize();
     juce::String oversamplingStatus;
     void paintPanel(juce::Graphics& g);
     eburklangopto::ui::Knob& addKnob(const char* parameterID, float capRadius);
@@ -296,7 +294,7 @@ private:
         stereoSwitch;
     std::unique_ptr<eburklangopto::ui::ToggleSwitch> sourceToggle, matchToggle;
     eburklangopto::ui::VuMeter vu;
-    eburklangopto::ui::AnalysisDrawer drawer; ///< over the panel; rises from the bottom edge
+    eburklangopto::ui::AnalysisDrawer drawer; ///< its tab on the panel, its body beneath it
     eburklangopto::ui::MenuButton settingsButton;
     eburklangopto::ui::SettingsMenu settingsMenu; ///< on top of everything
 

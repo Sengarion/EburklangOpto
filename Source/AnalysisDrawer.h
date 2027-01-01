@@ -9,6 +9,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -101,13 +102,12 @@ private:
     juce::Image grid;
 };
 
-/** The analysis drawer, after Eburklang TX's: a tab with a chevron on the panel's bottom edge; a click
-    slides the drawer up over the lower part of the panel, another slides it back down. Its title
-    line chooses the view: HARMONICS or GAIN REDUCTION. Open and view are kept in the processor
-    (drawerView, drawerPage) while the plugin is loaded, so a reopened editor shows them again. */
-class AnalysisDrawer final : public juce::Component,
-                             public juce::TooltipClient,
-                             private juce::Timer
+/** The analysis drawer: a tab with a chevron on the panel's bottom edge; a click opens the drawer
+    beneath the panel, another closes it. It never covers the panel: the editor grows by its height
+    while it is open (onOpenChange). Its title line chooses the view: HARMONICS or GAIN REDUCTION.
+    Open and view are kept in the processor (drawerView, drawerPage) while the plugin is loaded, so
+    a reopened editor shows them again. */
+class AnalysisDrawer final : public juce::Component, public juce::TooltipClient
 {
 public:
     explicit AnalysisDrawer(EburklangOptoAudioProcessor& owner);
@@ -118,15 +118,19 @@ public:
     /** The tab's centre (editor x): the bottom row's widest gap, between TIMING and HEAT. */
     static constexpr int tabCentreX = 559;
 
-    void setOpen(bool open, bool animate);
-    bool isOpen() const noexcept { return target > 0.5f; }
+    void setOpen(bool shouldBeOpen);
+    bool isOpen() const noexcept { return open; }
+
+    /** Called when it opens or closes: the editor changes its height. */
+    std::function<void()> onOpenChange;
 
     /** 1 Harmonics, 2 Gain Reduction (EburklangOptoAudioProcessor::DrawerView). */
     void setPage(int page);
     int getPage() const noexcept { return page; }
 
-    /** Editor's resized(): the drawer spans x...x + width and rises from the editor's bottom. */
-    void place(int x, int width, int editorHeight);
+    /** Editor's resized(): the tab ends at the panel's bottom edge, and the body lies beneath it at
+        the panel's full width (outside the editor while closed). */
+    void place(int panelWidth, int panelHeight);
 
     juce::Rectangle<int> tabArea() const;
 
@@ -145,8 +149,6 @@ public:
     juce::String getTooltip() override;
 
 private:
-    void timerCallback() override;
-    void applyPosition();
     void updateViews();
     juce::Rectangle<int> bodyArea() const { return getLocalBounds().withTrimmedTop(tabHeight); }
 
@@ -154,8 +156,6 @@ private:
     HarmonicsView harmonics;
     GainReductionView gainReduction;
     int page = 1;
-    float amount = 0.0f, from = 0.0f, target = 0.0f; ///< 0 closed ... 1 open
-    double animationStart = 0.0;
-    int baseX = 0, baseWidth = 0, editorH = 0;
+    bool open = false;
 };
 } // namespace eburklangopto::ui

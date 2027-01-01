@@ -18,6 +18,8 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <utility>
+#include <vector>
 
 using Catch::Matchers::WithinAbs;
 namespace params = eburklangopto::params;
@@ -34,7 +36,8 @@ void set(EburklangOptoAudioProcessor& processor, const char* id, float value)
     p->setValueNotifyingHost(p->convertTo0to1(value));
 }
 
-/** A left click at `at` in `c`, delivered to it and to the listeners on its parents. */
+/** A left click at `at` in `c`, pressed and released, delivered to it and to the listeners on its
+    parents. */
 void click(juce::Component& c, juce::Point<float> at)
 {
     const auto source = juce::Desktop::getInstance().getMainMouseSource();
@@ -44,6 +47,8 @@ void click(juce::Component& c, juce::Point<float> at)
 
     if (auto* editor = c.findParentComponentOfClass<EburklangOptoAudioProcessorEditor>())
         editor->getSettingsMenu().mouseDown(e);
+
+    c.mouseUp(e);
 }
 
 void click(juce::Component& c)
@@ -388,7 +393,7 @@ TEST_CASE("Snapshot: the analysis drawer's two views to PNGs (hidden; run by nam
     std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
     auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
     editor.getDrawer().setPage(1);
-    editor.getDrawer().setOpen(true, false);
+    editor.getDrawer().setOpen(true);
 
     juce::AudioBuffer<float> buffer(processor.getTotalNumInputChannels(), blockSize);
     juce::MidiBuffer midi;
@@ -437,8 +442,35 @@ TEST_CASE("Snapshot: the analysis drawer's two views to PNGs (hidden; run by nam
     editor.getDrawer().setPage(2);
     editor.getDrawer().getGainReduction().updateNow();
     render("_gr");
-    editor.getDrawer().setOpen(false, false);
+    editor.getDrawer().setOpen(false);
     render("_closed");
+}
+
+TEST_CASE("Analysis drawer: opening it must not redraw the panel at another height")
+{
+    // The panel is one cached picture: with the window taller it has to keep its own height.
+    juce::ScopedJuceInitialiser_GUI gui;
+    FittedProcessor processor;
+    processor.prepareToPlay(fs, blockSize);
+    std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
+    auto& editor = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base);
+
+    const auto panel = [&]
+    {
+        juce::Image image(juce::Image::RGB, editor.getWidth(), editor.getHeight(), true);
+        juce::Graphics g(image);
+        editor.paint(g); // the panel alone, without the controls
+        return image;
+    };
+    const auto closed = panel();
+    editor.getDrawer().setOpen(true);
+    const auto open = panel();
+
+    int different = 0;
+    for (int y = 0; y < closed.getHeight(); ++y)
+        for (int x = 0; x < closed.getWidth(); ++x)
+            different += closed.getPixelAt(x, y) != open.getPixelAt(x, y) ? 1 : 0;
+    CHECK(different == 0);
 }
 
 TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks the view")
@@ -447,6 +479,7 @@ TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks th
     FittedProcessor processor;
     processor.prepareToPlay(fs, blockSize);
     using View = EburklangOptoAudioProcessor::DrawerView;
+    constexpr int panelHeight = EburklangOptoAudioProcessorEditor::editorHeight;
 
     {
         std::unique_ptr<juce::AudioProcessorEditor> base(processor.createEditorAndMakeActive());
@@ -454,19 +487,54 @@ TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks th
         auto& drawer = editor.getDrawer();
         editor.setVisible(true); // getComponentAt() only finds visible components
 
-        // Closed: only the tab shows, on the bottom edge, and it takes its own clicks only.
+        // Closed: the window is the panel, with only the tab on its bottom edge, which takes its
+        // own clicks only.
         REQUIRE_FALSE(drawer.isOpen());
-        CHECK(drawer.getBottom() == editor.getHeight() + eburklangopto::ui::AnalysisDrawer::bodyHeight);
+        CHECK(editor.getHeight() == panelHeight);
         const auto tab = drawer.tabArea() + drawer.getPosition();
         CHECK(tab.getBottom() == editor.getHeight());
         CHECK(editor.getComponentAt(tab.getCentre()) == &drawer);
         CHECK(editor.getComponentAt(juce::Point<int>(200, 300)) != &drawer);
         CHECK(processor.drawerView.load() == static_cast<int>(View::Closed));
 
-        // Open: it covers the lower part of the panel, Harmonics first.
-        drawer.setOpen(true, false);
+        // What a click finds on every spot of the panel, and where the controls are.
+        const auto controlsNow = [&]
+        {
+            std::vector<std::pair<juce::Component*, juce::Rectangle<int>>> found;
+            for (int y = 2; y < panelHeight; y += 8)
+                for (int x = 2; x < editor.getWidth(); x += 8)
+                {
+                    // On the bare panel it is the editor itself, whose own height may change.
+                    auto* c = editor.getComponentAt(juce::Point<int>(x, y));
+                    REQUIRE(c != nullptr);
+                    found.emplace_back(c, c == &editor ? juce::Rectangle<int>()
+                                                       : editor.getLocalArea(c, c->getLocalBounds()));
+                }
+            return found;
+        };
+        const auto controls = controlsNow();
+
+        // A click on the tab opens it beneath the panel, Harmonics first: the window grows, and
+        // the panel's controls stay where they are, none of them covered.
+        click(drawer, drawer.tabArea().getCentre().toFloat());
+        CHECK(drawer.isOpen());
+        CHECK(editor.getWidth() == EburklangOptoAudioProcessorEditor::editorWidth);
+        CHECK(editor.getHeight() == panelHeight + eburklangopto::ui::AnalysisDrawer::bodyHeight);
         CHECK(drawer.getBottom() == editor.getHeight());
-        CHECK(editor.getComponentAt(juce::Point<int>(200, 300)) == &drawer);
+        CHECK(drawer.tabArea() + drawer.getPosition() == tab);
+        CHECK((controlsNow() == controls));
+
+        for (const int x : {1, 200, editor.getWidth() - 2})
+            for (const int y : {panelHeight + 1, editor.getHeight() - 2})
+            {
+                const auto* found = editor.getComponentAt(juce::Point<int>(x, y));
+                CHECK((found == &drawer || drawer.isParentOf(found)));
+            }
+
+        const auto view = editor.getLocalArea(&drawer.getHarmonics(),
+                                              drawer.getHarmonics().getLocalBounds());
+        CHECK(view.getY() >= panelHeight);
+        CHECK(view.getBottom() <= editor.getHeight());
         CHECK(processor.drawerView.load() == static_cast<int>(View::Harmonics));
         CHECK(drawer.getHarmonics().isVisible());
 
@@ -482,9 +550,12 @@ TEST_CASE("Analysis drawer: the tab opens and closes it, the title line picks th
     auto& drawer = dynamic_cast<EburklangOptoAudioProcessorEditor&>(*base).getDrawer();
     CHECK(drawer.isOpen());
     CHECK(drawer.getPage() == 2);
+    CHECK(base->getHeight() == panelHeight + eburklangopto::ui::AnalysisDrawer::bodyHeight);
 
-    // Closed, the view is remembered but nothing is analysed.
-    drawer.setOpen(false, false);
+    // Closed, the window is the panel again; the view is remembered but nothing is analysed.
+    click(drawer, drawer.tabArea().getCentre().toFloat());
+    CHECK_FALSE(drawer.isOpen());
+    CHECK(base->getHeight() == panelHeight);
     CHECK(processor.drawerView.load() == static_cast<int>(View::Closed));
     CHECK(processor.drawerPage.load() == static_cast<int>(View::GainReduction));
 }
