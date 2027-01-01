@@ -107,10 +107,12 @@ public:
 
     void activate()
     {
-        plugin->activate(plugin, 48000.0, 1, blockSize);
+        const bool activated = plugin->activate(plugin, 48000.0, 1, blockSize);
         processing = true;
-        plugin->start_processing(plugin);
+        const bool started = plugin->start_processing(plugin);
         processing = false;
+        if (!activated || !started)
+            check(false, "the plugin can't be activated");
         active = true;
     }
 
@@ -147,6 +149,14 @@ public:
         }
 
         throw std::runtime_error(std::string("no parameter ") + name);
+    }
+
+    double get(const char* name) const
+    {
+        double value = 0.0;
+        if (!params->get_value(plugin, event(name, 0.0).param_id, &value))
+            throw std::runtime_error(std::string("no value of ") + name);
+        return value;
     }
 
     void set(const char* name, double value)
@@ -218,8 +228,17 @@ public:
                                    inputs,  1,
                                    &inEvents, &ignoreEvents};
         processing = true;
-        plugin->process(plugin, &block);
+        const auto status = plugin->process(plugin, &block);
         processing = false;
+
+        // Checked on every block, but said only if it goes wrong.
+        if (status == CLAP_PROCESS_ERROR)
+            check(false, "process() reports an error at sample " + std::to_string(time));
+
+        for (const auto* channel : {&left, &right})
+            if (!std::all_of(channel->begin(), channel->end(), [](float x) { return std::isfinite(x); }))
+                check(false, "the output isn't finite in the block at sample " + std::to_string(time));
+
         time += static_cast<std::int64_t>(frames);
         output.insert(output.end(), left.begin(), left.end());
     }

@@ -2,8 +2,9 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 
 -- Runs inside REAPER, started by reaper_check.py: builds one project per line of jobs.txt, renders it offline.
--- A line: name|format|rate|input|instances|parameter=value,...|parameter@seconds=value,...|bypass (0, 1)|again (0, 1)
+-- A line: name|format|rate|input|instances|parameter=value,...|parameter@seconds=value,...|bypass (0, 1)|again (0, 1)|wait
 -- again: the project is saved, closed, opened and rendered once more as <name>-again.
+-- wait: seconds between the last change and the render, in which REAPER runs on as it does for a user. 0: renders at once.
 
 local folder = os.getenv("OPTO_CHECK")
 local log = io.open(folder .. "/log.txt", "w")
@@ -31,6 +32,12 @@ local function render(name, rate)
   reaper.GetSetProjectInfo_String(0, "RENDER_PATTERN", name, true)
   reaper.GetSetProjectInfo_String(0, "RENDER_FORMAT", "ZXZhdyAAAA==", true) -- WAV, 32-bit float
   reaper.Main_OnCommand(42230, 0) -- render with these settings, close the window
+end
+
+-- Lets REAPER go on for this long. Only inside the coroutine below.
+local function wait(seconds)
+  local finish = reaper.time_precise() + seconds
+  while reaper.time_precise() < finish do coroutine.yield() end
 end
 
 local function run(line)
@@ -69,6 +76,7 @@ local function run(line)
     reaper.TrackFX_SetEnabled(track, fx, f[8] ~= "1")
   end
 
+  if tonumber(f[10]) > 0 then wait(tonumber(f[10])) end
   render(name, rate)
 
   if f[9] == "1" then
@@ -82,9 +90,19 @@ local function run(line)
   say("done " .. name)
 end
 
-for line in io.lines(folder .. "/jobs.txt") do
-  local good, message = pcall(run, line)
-  if not good then say("FAILED " .. line .. ": " .. tostring(message)) end
+local all = coroutine.create(function()
+  for line in io.lines(folder .. "/jobs.txt") do
+    local good, message = pcall(run, line)
+    if not good then say("FAILED " .. line .. ": " .. tostring(message)) end
+  end
+
+  say("end " .. reaper.GetAppVersion())
+end)
+
+local function go()
+  local good, message = coroutine.resume(all)
+  if not good then say("FAILED " .. tostring(message)) end
+  if coroutine.status(all) ~= "dead" then reaper.defer(go) end
 end
 
-say("end " .. reaper.GetAppVersion())
+go()

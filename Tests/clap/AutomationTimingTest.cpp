@@ -97,6 +97,16 @@ int main(int argc, char** argv)
             check(heard >= offset && heard < offset + 16, "  heard from " + std::to_string(heard));
         }
 
+        // Two values for one parameter at the same sample: the host's order counts, so the last one holds.
+        for (const int offset : {0, 17, 511})
+        {
+            const Move first{warmUp + offset, "Output Trim", 12.0}, last{warmUp + offset, "Output Trim", -6.0};
+            const auto both = render(factory, {first, last}, blockSize, false);
+            const std::string what = "Two events at " + std::to_string(offset);
+            check(firstDifference(both, render(factory, {last}, blockSize, false), 0.0f) < 0, what + ": the same as the last alone");
+            check(firstDifference(both, render(factory, {first}, blockSize, false), 1.0e-4f) >= 0, what + ": not the first alone");
+        }
+
         checkMoves(factory, "Threshold at 81", {{warmUp + 81, "Threshold", -40.0}}, still, blockSize);
 
         // Several events in one block, some at the same sample, some next to each other.
