@@ -128,7 +128,16 @@ Two additions to the model were fitted again on a third of the training recordin
 | Second harmonic, middle / middle | 0.33 % | 0.34 % | 0.35 % |
 
 The first improves the onsets, and moves the third harmonic further from the hardware. The second changes next to nothing. Both
-together (1.332) are no better than the first alone. Nothing was adopted.
+together (1.332) are no better than the first alone.
+
+Two mechanisms in which the gain reduction already present changes the speed were fitted the same way:
+
+- **An attack that gets faster under compression**, as in a cell that is already lit. Fitted: 27 % faster per 10 dB. Combined training
+  error 1.370; third harmonic at middle / fastest 3.12 %, second at middle / middle 0.35 %.
+- **A cell whose own speed depends on its light.** Fitted: 21 % slower per 10 dB. Combined training error 1.377; 2.93 and 0.34 %.
+
+Neither moves the harmonics towards the hardware by more than 0.1 points. Nothing was adopted. The test recordings weren't used for any of
+this.
 
 ## Numerical accuracy of the photocell
 
