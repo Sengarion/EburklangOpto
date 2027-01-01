@@ -15,7 +15,7 @@ Everything from the input transformer to the output transformer, including the d
 - **Gain** comes before the tubes, so make-up gain also sets how hard they work.
 - **Heat** isn't part of the hardware that was studied. It adds colour that follows the gain reduction, and is off by default.
 - **Oversampling** adds 0, 49, 61 or 65 samples of latency (Off, 2x, 4x, 8x), which the host compensates. A change
-  takes effect when playback has stopped, never in the middle of it.
+  takes effect when playback has stopped, never in the middle of it. An input that is monitored live meanwhile goes on without a gap.
 
 ## Timing modes
 

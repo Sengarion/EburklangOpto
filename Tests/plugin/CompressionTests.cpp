@@ -636,14 +636,19 @@ TEST_CASE("Bypass and pending oversampling preserve the running release", "[bypa
         CHECK_THAT(processor.getGainReductionDb(), WithinAbs(reference, 0.001));
         if (mode == 1)
         {
-            // Stopping commits 2x at the next block and carries the envelope over: a 10 s
-            // release moves well under 0.2 dB in one 5 ms block.
+            // Stopping starts the change to 2x and carries the envelope over: a 10 s release moves
+            // well under 0.2 dB in one 5 ms block, in every block of the change.
             REQUIRE(processor.isOversamplingPending());
             transport.playing = false;
-            buffer.clear();
-            processor.processBlock(buffer, midi);
+            float last = reference;
+            for (int n = 0; n < 24000 / 256; ++n)
+            {
+                buffer.clear();
+                processor.processBlock(buffer, midi);
+                REQUIRE_THAT(processor.getGainReductionDb(), WithinAbs(last, 0.2));
+                last = processor.getGainReductionDb();
+            }
             CHECK(processor.getActivePipeline() == 1);
-            CHECK_THAT(processor.getGainReductionDb(), WithinAbs(reference, 0.2));
             processor.reset();
             buffer.clear();
             processor.processBlock(buffer, midi);
@@ -655,7 +660,7 @@ TEST_CASE("Bypass and pending oversampling preserve the running release", "[bypa
 TEST_CASE("Oversampling after a change of Timing goes on with the gain that is heard", "[oversampling]")
 {
     // The other pipelines last ran in another mode, or never. The transport is stopped, so the change
-    // comes with the next block. The same plugin without that change shows what is expected.
+    // starts with the next block. The same plugin without that change shows what is expected.
     juce::MidiBuffer midi;
 
     for (const int before : {0, 3})
@@ -667,7 +672,7 @@ TEST_CASE("Oversampling after a change of Timing goes on with the gain that is h
             CAPTURE(before, after);
             std::array<FittedProcessor, 2> processors;
             std::array<eburklangopto::test::TestPlayHead, 2> transports; // stopped
-            std::array<double, 2> gr{};
+            std::array<std::vector<double>, 2> gr;
 
             for (std::size_t p = 0; p < 2; ++p)
             {
@@ -679,7 +684,7 @@ TEST_CASE("Oversampling after a change of Timing goes on with the gain that is h
                 processor.prepareToPlay(fs, 256);
                 juce::AudioBuffer<float> buffer(processor.getTotalNumInputChannels(), 256);
 
-                for (int n = 0; n < 230; ++n)
+                for (int n = 0; n < 310; ++n)
                 {
                     if (n == 100)
                         set(processor, "timing", static_cast<float>(after));
@@ -693,13 +698,14 @@ TEST_CASE("Oversampling after a change of Timing goes on with the gain that is h
 
                     processor.processBlock(buffer, midi);
 
-                    if (n == 210)
-                        gr[p] = processor.getGainReductionDb();
+                    if (n >= 210)
+                        gr[p].push_back(processor.getGainReductionDb());
                 }
             }
 
             REQUIRE(processors[1].getActivePipeline() == 1);
-            CHECK_THAT(gr[1], WithinAbs(gr[0], 0.3));
+            for (std::size_t n = 0; n < gr[0].size(); ++n)
+                REQUIRE_THAT(gr[1][n], WithinAbs(gr[0][n], 0.3));
         }
 }
 

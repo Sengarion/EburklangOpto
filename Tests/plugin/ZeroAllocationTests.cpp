@@ -73,7 +73,6 @@ TEST_CASE("processBlock allocates nothing, while parameters move", "[realtime]")
 
     juce::AudioBuffer<float> buffer(processor.getTotalNumInputChannels(), blockSize);
     juce::MidiBuffer midi;
-    int switches = 0; // the transport is stopped, so Oversampling commits on the audio thread
 
     for (int block = 0; block < 32; ++block)
     {
@@ -93,7 +92,6 @@ TEST_CASE("processBlock allocates nothing, while parameters move", "[realtime]")
         if (block % 5 == 0)
             processor.redrawUnits(); // message thread; the next blocks fade over to them
 
-        const int active = processor.getActivePipeline();
         allocations = 0;
         armed = true;
         if (block == 16)
@@ -104,8 +102,25 @@ TEST_CASE("processBlock allocates nothing, while parameters move", "[realtime]")
             processor.processBlock(buffer, midi);
         armed = false;
         REQUIRE(allocations.load() == 0);
-        switches += processor.getActivePipeline() != active ? 1 : 0;
     }
 
-    CHECK(switches > 4);
+    // The transport is stopped, so Oversampling changes on the audio thread. Every stage of it.
+    auto* oversampling = processor.getValueTreeState().getParameter("oversampling");
+
+    for (const int choice : {0, 3, 1, 2, 0})
+    {
+        oversampling->setValueNotifyingHost(oversampling->convertTo0to1(static_cast<float>(choice)));
+
+        for (int done = 0; done < 48000 && (done == 0 || processor.isOversamplingPending()); done += blockSize)
+        {
+            buffer.clear();
+            allocations = 0;
+            armed = true;
+            processor.processBlock(buffer, midi);
+            armed = false;
+            REQUIRE(allocations.load() == 0);
+        }
+
+        CHECK(processor.getActivePipeline() == choice);
+    }
 }

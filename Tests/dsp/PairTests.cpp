@@ -6,6 +6,7 @@
 
 #include "dsp/AudioPath.h"
 #include "dsp/BlockDelay.h"
+#include "dsp/SlidingDelay.h"
 #include "dsp/ControlPath.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <random>
 #include <vector>
 
@@ -194,23 +196,16 @@ TEST_CASE("DSP Pair: StereoAudioPath's blocks are two AudioPaths, each its own u
         }
 }
 
-TEST_CASE("DSP BlockDelay: whole samples, any block size, and a new delay keeps the past", "[delay]")
+TEST_CASE("DSP BlockDelay: whole samples, any block size, and each reading its own delay", "[delay]")
 {
     dsp::BlockDelay delay;
     delay.prepare(70, 64);
     std::mt19937 random(3);
     std::vector<float> in, out;
-    int current = 49;
-    delay.setDelay(current);
     bool exact = true;
 
     for (int run = 0; run < 200; ++run)
     {
-        if (run == 100)
-            delay.setDelay(current = 61);
-        if (run == 150)
-            delay.setDelay(current = 0);
-
         const int n = 1 + static_cast<int>(random() % 64);
         const auto start = in.size();
 
@@ -218,14 +213,51 @@ TEST_CASE("DSP BlockDelay: whole samples, any block size, and a new delay keeps 
             in.push_back(static_cast<float>(in.size() + 1));
 
         out.resize(in.size());
-        std::copy(in.begin() + static_cast<std::ptrdiff_t>(start), in.end(),
-                  out.begin() + static_cast<std::ptrdiff_t>(start));
-        delay.process(out.data() + start, out.data() + start, n); // in place
+        delay.write(in.data() + start, n);
 
-        // Sample k holds k + 1, so the delayed one holds k + 1 - delay (0 before the start).
-        for (std::size_t k = start; k < in.size(); ++k)
-            exact = exact && std::lround(out[k]) == std::max(0L, static_cast<long>(k) + 1 - current);
+        for (const int late : {49, 0, 61, 70})
+        {
+            delay.read(out.data() + start, late);
+
+            // Sample k holds k + 1, so the delayed one holds k + 1 - late (0 before the start).
+            for (std::size_t k = start; k < in.size(); ++k)
+                exact = exact && std::lround(out[k]) == std::max(0L, static_cast<long>(k) + 1 - late);
+        }
     }
 
     CHECK(exact);
+}
+
+TEST_CASE("DSP SlidingDelay: exact at whole samples; in between, a sine at its place", "[delay]")
+{
+    for (const int whole : {0, 1, 2, 3, 61, 100})
+    {
+        dsp::SlidingDelay delay;
+        for (int i = 0; i < 300; ++i)
+        {
+            const float out = delay.process(static_cast<float>(i), whole);
+            if (i >= whole)
+                REQUIRE_THAT(out, WithinAbs(static_cast<double>(i - whole), 0.0));
+        }
+    }
+
+    // sin(w (i - delay)) is what a delay by any fraction gives. An error of 0.02 is 0.2 dB.
+    for (const double hz : {100.0, 1000.0, 5000.0, 11000.0})
+        for (const double wanted : {0.5, 1.5, 2.25, 3.5, 10.25, 48.5, 64.9})
+        {
+            if (wanted < 3.0 && hz > 5000.0)
+                continue; // fewer samples to work with next to the newest one
+
+            dsp::SlidingDelay delay;
+            const double w = 2.0 * std::numbers::pi * hz / 48000.0;
+            double worst = 0.0;
+            for (int i = 0; i < 600; ++i)
+            {
+                const float out = delay.process(static_cast<float>(std::sin(w * i)), wanted);
+                if (i > 120)
+                    worst = std::max(worst, std::abs(static_cast<double>(out) - std::sin(w * (i - wanted))));
+            }
+            INFO(hz << " Hz, " << wanted << " samples");
+            CHECK(worst < 0.02);
+        }
 }

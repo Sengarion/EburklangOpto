@@ -28,8 +28,9 @@ Microsoft's library lowers the alignment, which crashes on Windows only (see `So
 
 1. No allocation, no waiting for a lock, no blocking call. `ZeroAllocationTests` checks the first. Everything is allocated in
    `prepareToPlay`.
-2. The message thread holds the engine lock while it changes the engine. The audio thread only tries that lock: a block that doesn't
-   get it is silent, and a `reset()` that doesn't get it is done at the next block.
+2. After `prepareToPlay`, only the audio thread touches the engine. The message thread leaves it notes: `reset()` and a change of
+   Oversampling for a host that has stopped calling are carried out by the next block. `prepareToPlay` holds a lock that the audio
+   thread only tries, against hosts that process meanwhile although they mustn't; only then a block is silent.
 3. Audio is processed in chunks of at most 512 samples, whatever the host's block size.
 4. Every recursive state is flushed once per block, so silence ends at exactly zero and never in denormal numbers.
 5. A non-finite input sample becomes zero. If the model itself gives a non-finite value, the pipeline resets and that chunk is silent.
@@ -43,12 +44,20 @@ Don't build with `-ffast-math`: the non-finite checks depend on normal floating-
 
 - Filters are designed in Hz at the processing rate, with their frequency at most 0.45 times that rate.
 - The processing rate stays at or below 384 kHz, so at high sample rates a high oversampling choice uses a lower factor.
-- All four oversampling pipelines exist from `prepareToPlay` on; one is active. They use the half-band filters that JUCE designs, and
+- All four oversampling pipelines exist from `prepareToPlay` on; one runs, and during a change two. They use the half-band filters that JUCE designs, and
   have JUCE's latency.
-- The factor changes only while no audio is processed for a playing transport, because it changes the latency. If the host keeps
-  calling the plugin with the transport stopped, the change happens at the next block. If the host stops calling, it happens after
-  0.1 seconds, or, when the last block was still playing, after one second plus two of the longest blocks: a host that works ahead can
-  be quiet for a while in the middle of playback. The envelope carries over.
+- The factor changes only while no audio is processed for a playing transport, because it changes the latency. The envelope carries
+  over.
+- If the host keeps calling the plugin with the transport stopped, an input may be monitored live, so the change may not be heard
+  (`Handoff` in `PluginProcessor.h`, `TransitionTests`). For 0.2 seconds the next pipeline runs along unheard, so its filters fill.
+  Then it takes over the envelope once more, and the two outputs crossfade over 20 ms. For the crossfade they must be in step: if the
+  next pipeline is the later one, the present output first slides back by the difference, and if it is the earlier one, its output
+  starts late and slides forward over another 0.2 seconds (`SlidingDelay`). Mix, Level Match and bypass are worked out for each
+  pipeline at its own latency. The new latency is reported at the end. A choice made meanwhile waits for its turn. There is no extra
+  latency before or after.
+- If the host stops calling, the next block starts on the new factor at once. It counts as stopped after two of its longest blocks and
+  0.1 seconds more, or a whole second more when the last block was still playing: a host that works ahead can be quiet for a while in
+  the middle of playback.
 - A host that gives no transport never says that it has stopped, so every block counts as playing there. The plugin asks such a host
   for a restart, once per new choice, and the change happens in `prepareToPlay`. Until then, delay and reported latency both stay as
   they were. This works in CLAP; JUCE's VST3 wrapper reports a missing transport as a stopped one.

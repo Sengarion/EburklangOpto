@@ -162,7 +162,7 @@ TEST_CASE("Oversampling is capped at a 384 kHz processing rate", "[oversampling]
         }
 }
 
-TEST_CASE("Oversampling waits while the transport plays and commits when it stops",
+TEST_CASE("Oversampling waits while the transport plays and changes when it stops",
           "[oversampling]")
 {
     const bool bypass = GENERATE(false, true);
@@ -207,8 +207,19 @@ TEST_CASE("Oversampling waits while the transport plays and commits when it stop
     checkImpulse(61);
     REQUIRE(processor.isOversamplingPending());
 
-    // Stopped: the next block already runs at the new factor; the message thread reports it.
+    // Stopped: the change is carried out on the live sound within half a second (TransitionTests.cpp);
+    // the message thread reports the latency once it is complete.
     transport.playing = false;
+    for (int n = 0; n < 24000 / 256; ++n)
+    {
+        buffer.clear();
+        processor.processBlock(buffer, midi);
+        if (processor.isOversamplingPending())
+        {
+            processor.updateFromMessageThread();
+            REQUIRE(processor.getLatencySamples() == 61);
+        }
+    }
     checkImpulse(delays[requested]);
     CHECK_FALSE(processor.isOversamplingPending());
     CHECK(processor.getActivePipeline() == requested);
@@ -399,7 +410,7 @@ TEST_CASE("Without a transport, Oversampling waits for the restart it asks the h
     processor.removeListener(&host);
 }
 
-TEST_CASE("After a stopped block, an idle host gets the change within 150 ms", "[oversampling]")
+TEST_CASE("After a stopped block, an idle host gets the change 0.1 s and two blocks later", "[oversampling]")
 {
     FittedProcessor processor;
     eburklangopto::test::TestPlayHead transport; // stopped
@@ -411,9 +422,13 @@ TEST_CASE("After a stopped block, an idle host gets the change within 150 ms", "
     processor.processBlock(buffer, midi);
     processor.getValueTreeState().getParameter("oversampling")->setValueNotifyingHost(0.0f);
 
-    for (int n = 0; n < 3; ++n)
+    // Blocks of 171 ms: a pause of 150 ms may just be the wait for the next one.
+    for (int n = 0; n < 4; ++n)
         processor.updateFromMessageThread();
+    CHECK(processor.isOversamplingPending());
 
+    for (int n = 0; n < 6; ++n) // 0.5 s in all
+        processor.updateFromMessageThread();
     CHECK_FALSE(processor.isOversamplingPending());
 }
 

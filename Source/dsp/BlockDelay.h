@@ -4,7 +4,7 @@
 #pragma once
 
 // A whole-sample delay for blocks, one channel. The past stays in one piece in front of the block,
-// so delaying is two copies. No JUCE in Source/dsp/.
+// so writing and each reading are one or two copies. No JUCE in Source/dsp/.
 
 #include <algorithm>
 #include <cstddef>
@@ -20,30 +20,31 @@ public:
     {
         past = static_cast<std::size_t>(std::max(0, maxDelay));
         line.assign(past + static_cast<std::size_t>(maxBlock), 0.0f);
-        delay = std::min(delay, past);
+        block = 0;
     }
 
     void reset() noexcept { std::fill(line.begin(), line.end(), 0.0f); }
 
-    /** 0...maxDelay; keeps what is in the line. */
-    void setDelay(int samples) noexcept
+    /** Takes the next n (at most maxBlock) samples. */
+    void write(const float* in, int n) noexcept
     {
-        delay = std::min(static_cast<std::size_t>(std::max(0, samples)), past);
+        const auto kept = static_cast<std::ptrdiff_t>(past);
+        std::copy(line.begin() + block, line.begin() + block + kept, line.begin());
+        block = n;
+        std::copy(in, in + n, line.begin() + kept);
     }
 
-    /** n (at most maxBlock) samples; in and out may be the same. */
-    void process(const float* in, float* out, int n) noexcept
+    /** The block last written, 0...maxDelay samples late; as often and as differently late as wanted. */
+    void read(float* out, int delay) const noexcept
     {
-        const auto count = static_cast<std::ptrdiff_t>(n);
-        const auto fresh = line.begin() + static_cast<std::ptrdiff_t>(past);
-        std::copy(in, in + count, fresh);
-        const auto from = fresh - static_cast<std::ptrdiff_t>(delay);
-        std::copy(from, from + count, out);
-        std::copy(line.begin() + count, fresh + count, line.begin());
+        const auto kept = static_cast<std::ptrdiff_t>(past);
+        const auto from = line.begin() + kept - std::clamp<std::ptrdiff_t>(delay, 0, kept);
+        std::copy(from, from + block, out);
     }
 
 private:
     std::vector<float> line; ///< the last `past` samples, then the block
-    std::size_t past = 0, delay = 0;
+    std::size_t past = 0;
+    std::ptrdiff_t block = 0;
 };
 } // namespace eburklangopto::dsp

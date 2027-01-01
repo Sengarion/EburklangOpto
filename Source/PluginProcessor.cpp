@@ -157,6 +157,18 @@ int EburklangOptoAudioProcessor::effectivePipeline(double sampleRate, int choice
     return index;
 }
 
+int EburklangOptoAudioProcessor::getActivePipeline() const noexcept
+{
+    const auto note = idleChange.load();
+    return note != 0 && (note >> 8) == processCalls.load() ? static_cast<int>(note & 0xff) - 1
+                                                           : activePipeline.load();
+}
+
+int EburklangOptoAudioProcessor::wantedPipeline() const noexcept
+{
+    return effectivePipeline(pipelineRate, choiceIndex(oversamplingParam, numPipelines));
+}
+
 bool EburklangOptoAudioProcessor::isOversamplingPending() const noexcept
 {
     const double rate = preparedSampleRate.load();
@@ -197,33 +209,37 @@ void EburklangOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBl
                 oversampler->prepare(taps, maxChunkSize);
 
             p.latency = p.main.getLatency();
+            latencies[static_cast<std::size_t>(index)].store(p.latency);
             maxLatency = std::max(maxLatency, p.latency);
             const double rate = sampleRate * static_cast<double>(1 << index);
             p.control.prepare(rate);
             p.path.prepare(rate);
+            p.levelMatcher.prepare(sampleRate);
         }
 
-        current = effectivePipeline(sampleRate, choiceIndex(oversamplingParam, numPipelines));
+        jassert(maxLatency <= dsp::SlidingDelay::longest);
+        current = wantedPipeline();
         latency = active().latency;
+        handoff.next = -1;
+        handoff.warm = std::max(1, juce::roundToInt(warmSeconds * sampleRate));
+        handoff.fade = std::max(1, juce::roundToInt(fadeSeconds * sampleRate));
+        handoff.slide = std::max(1, juce::roundToInt(slideSeconds * sampleRate));
 
         for (auto* delays : {&dryDelay, &bypassDelay})
             for (auto& delay : *delays)
-            {
                 delay.prepare(maxLatency, maxChunkSize);
-                delay.setDelay(latency);
-            }
 
-        for (auto* scratch : {&wet, &dry, &raw, &keyScratch, &residualBuffer, &cleanBuffer})
+        for (auto* scratch :
+             {&driven, &wet, &dry, &raw, &keyScratch, &other, &residualBuffer, &cleanBuffer})
             scratch->setSize(2, maxChunkSize);
 
         for (auto* ramp :
-             {&makeupRamp, &heatRamp, &spreadRamp, &undriveRamp, &inputPeakRamp, &gainRamp[0],
-              &gainRamp[1]})
+             {&makeupRamp, &heatRamp, &spreadRamp, &undriveRamp, &inputPeakRamp, &matchRamp,
+              &gainRamp[0], &gainRamp[1]})
             ramp->resize(maxChunkSize);
-        for (auto* ramp : {&driveRamp, &mixRamp, &trimRamp})
+        for (auto* ramp : {&driveRamp, &mixRamp, &trimRamp, &bypassRamp})
             ramp->resize(maxChunkSize);
 
-        levelMatcher.prepare(sampleRate);
         // The decode reads the matrix back by the active latency, whichever pipeline that is.
         stereo.prepare(sampleRate, maxLatency, maxChunkSize);
         bypassAmount.reset(sampleRate, rampSeconds);
@@ -236,10 +252,7 @@ void EburklangOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBl
                 channel.prepare(sampleRate);
 
         resetState();
-        active().path.setAnalysis(analysing);
-
-        activePipeline.store(current);
-        latencyToReport.store(latency);
+        idleChange.store(0);
     }
 
     // Outside the lock: the host may call back into the processor from this notification.
@@ -254,18 +267,21 @@ void EburklangOptoAudioProcessor::releaseResources()
 
 void EburklangOptoAudioProcessor::reset()
 {
-    // CLAP hosts call this on the audio thread, so it never waits. If the message thread has the
-    // engine, the next block resets before it processes.
-    const juce::SpinLock::ScopedTryLockType engine(engineLock);
-
-    if (engine.isLocked())
-        resetState();
-    else
-        resetPending.store(true);
+    // From any thread (CLAP hosts call it on the audio thread): the next block resets before it does
+    // anything else, so nobody waits.
+    resetPending.store(true);
+    gainReductionDb.store(0.0f, std::memory_order_release);
+    meters.clear();
 }
 
 void EburklangOptoAudioProcessor::resetState() noexcept
 {
+    // Nothing is left to hear, so a change under way is complete.
+    if (handoff.active())
+        current = handoff.next;
+
+    handoff.next = -1;
+    activePipeline.store(current);
     auto& pipeline = active();
 
     if (!pipeline.built)
@@ -282,12 +298,13 @@ void EburklangOptoAudioProcessor::resetState() noexcept
         for (auto& delay : *delays)
             delay.reset();
     stereo.reset();
-    levelMatcher.reset();
+    pipeline.levelMatcher.reset();
     pipeline.main.reset();
     pipeline.key.reset();
     pipeline.analysis.reset();
     pipeline.control.reset();
     pipeline.path.reset();
+    pipeline.path.setAnalysis(analysing);
 
     scope.clear();
     grHistory.prepare(pipelineRate);
@@ -298,18 +315,11 @@ void EburklangOptoAudioProcessor::resetState() noexcept
     meters.clear();
 }
 
-void EburklangOptoAudioProcessor::commitOversampling() noexcept
+void EburklangOptoAudioProcessor::takeOver(int target) noexcept
 {
-    const int target =
-        effectivePipeline(pipelineRate, choiceIndex(oversamplingParam, numPipelines));
-    auto& to = pipelines[static_cast<std::size_t>(target)];
-
-    if (target == current || !to.built)
-        return;
-
-    // The incoming pipeline starts from rest but takes over the envelope (timing and cell
-    // history, which don't depend on the rate), so a long release goes on where it was.
+    // Timing and cell history don't depend on the rate, so a long release goes on where it was.
     const auto& from = active();
+    auto& to = pipelines[static_cast<std::size_t>(target)];
     to.main.reset();
     to.key.reset();
     to.analysis.reset();
@@ -318,13 +328,59 @@ void EburklangOptoAudioProcessor::commitOversampling() noexcept
     to.control.reset();
     to.control.setSettings(from.control.getSettings());
     to.control.copyEnvelope(from.control);
+    to.levelMatcher = from.levelMatcher;
+}
 
-    current = target;
-    for (auto* delays : {&dryDelay, &bypassDelay})
-        for (auto& delay : *delays)
-            delay.setDelay(to.latency);
-    activePipeline.store(target);
-    latencyToReport.store(to.latency);
+void EburklangOptoAudioProcessor::startHandoff(int target) noexcept
+{
+    if (target == current || !pipelines[static_cast<std::size_t>(target)].built)
+        return;
+
+    takeOver(target);
+
+    for (auto* slides : {&presentSlide, &nextSlide})
+        for (auto& slide : *slides)
+            slide.reset();
+
+    handoff.next = target;
+    handoff.position = 0;
+    handoff.later = pipelines[static_cast<std::size_t>(target)].latency - active().latency;
+}
+
+void EburklangOptoAudioProcessor::changeAtOnce(int target) noexcept
+{
+    handoff.next = -1;
+
+    if (target != current && pipelines[static_cast<std::size_t>(target)].built)
+    {
+        takeOver(target);
+        current = target;
+    }
+
+    activePipeline.store(current);
+}
+
+void EburklangOptoAudioProcessor::advanceHandoff(int numSamples) noexcept
+{
+    if (!handoff.active())
+        return;
+
+    handoff.position += numSamples;
+
+    if (handoff.position == handoff.warm)
+    {
+        auto& next = pipelines[static_cast<std::size_t>(handoff.next)];
+        next.control.copyEnvelope(active().control);
+        next.levelMatcher = active().levelMatcher;
+    }
+    else if (handoff.position == handoff.warm + handoff.fade)
+        current = handoff.next;
+
+    if (handoff.position >= handoff.end())
+    {
+        handoff.next = -1;
+        activePipeline.store(current);
+    }
 }
 
 bool EburklangOptoAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
@@ -357,30 +413,22 @@ void EburklangOptoAudioProcessor::timerCallback()
 
 int EburklangOptoAudioProcessor::idleTicksToCommit() const noexcept
 {
-    if (!lastBlockPlaying.load())
-        return 2;
-
-    return static_cast<int>(std::ceil((1.0 + 2.0 * longestBlockSeconds.load()) * ticksPerSecond));
+    const double patience = lastBlockPlaying.load() ? 1.0 : 0.1;
+    return static_cast<int>(std::ceil((patience + 2.0 * longestBlockSeconds.load()) * ticksPerSecond));
 }
 
 void EburklangOptoAudioProcessor::updateFromMessageThread()
 {
-    // A host that stopped calling process (stopped transport, FX idle) isn't processing audio:
-    // commit here. The try-lock keeps a process call that starts meanwhile out, and that call
-    // outputs silence for its one block rather than waiting.
+    // A host that stopped calling process (stopped transport, FX idle) isn't processing audio, so the
+    // next block may start on the new factor. It alone touches the pipelines; this leaves it a note.
     const auto calls = processCalls.load(std::memory_order_relaxed);
     const int ticksNeeded = idleTicksToCommit();
     idleTicks = calls == lastProcessCalls ? std::min(idleTicks + 1, ticksNeeded) : 0;
     lastProcessCalls = calls;
 
-    if (idleTicks >= ticksNeeded && preparedSampleRate.load() > 0.0 && !isNonRealtime() &&
-        isOversamplingPending())
-    {
-        const juce::SpinLock::ScopedTryLockType engine(engineLock);
-
-        if (engine.isLocked())
-            commitOversampling();
-    }
+    if (idleTicks >= ticksNeeded && !isNonRealtime() && isOversamplingPending())
+        idleChange.store(idleNote(calls, effectivePipeline(preparedSampleRate.load(),
+                                                           choiceIndex(oversamplingParam, numPipelines))));
 
     // A host without a transport may process without end, so ask it for a restart, once per choice:
     // prepareToPlay() then switches. Until it does, delay and reported latency stay as they are.
@@ -398,9 +446,9 @@ void EburklangOptoAudioProcessor::updateFromMessageThread()
     }
 
     // JUCE passes a changed latency on: VST3 kLatencyChanged, CLAP request_restart.
-    const int latency = latencyToReport.load();
+    const int latency = latencies[static_cast<std::size_t>(getActivePipeline())].load();
 
-    if (latency != getLatencySamples())
+    if (preparedSampleRate.load() > 0.0 && latency != getLatencySamples())
         setLatencySamples(latency);
 }
 
@@ -428,10 +476,11 @@ void EburklangOptoAudioProcessor::updateParameters() noexcept
     {
         const auto unit = dsp::unitCharacter(units[static_cast<std::size_t>(ch)],
                                              unitSpread.getCurrentValue());
-        active().control.setTimeScales(ch, unit.attackTime, unit.releaseTime);
+        forEachRunning([&](Pipeline& p)
+                       { p.control.setTimeScales(ch, unit.attackTime, unit.releaseTime); });
     }
 
-    active().control.setSettings(settings);
+    forEachRunning([&](Pipeline& p) { p.control.setSettings(settings); });
 
     useExternalSidechain =
         choiceIndex(scSourceParam, 2) == static_cast<int>(params::SidechainSource::External);
@@ -448,12 +497,15 @@ void EburklangOptoAudioProcessor::updateParameters() noexcept
 void EburklangOptoAudioProcessor::setAnalysis(bool on) noexcept
 {
     if (on)
-    {
-        active().analysis.reset();
         scope.clear();
-    }
 
-    active().path.setAnalysis(on);
+    forEachRunning(
+        [on](Pipeline& p)
+        {
+            if (on)
+                p.analysis.reset();
+            p.path.setAnalysis(on);
+        });
     analysing = on;
 }
 
@@ -472,8 +524,7 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
 {
     juce::ScopedNoDenormals noDenormals;
 
-    // Busy only while the message thread commits an oversampling change for a host that had
-    // stopped calling process: never wait on the audio thread.
+    // Taken only by a prepareToPlay() that the host mustn't call meanwhile.
     const juce::SpinLock::ScopedTryLockType engine(engineLock);
 
     if (!engine.isLocked())
@@ -482,7 +533,13 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
         return;
     }
 
-    processCalls.fetch_add(1, std::memory_order_relaxed);
+    // A note counts only if no block has come since it was written: then there really was a pause.
+    const auto note = idleChange.load();
+
+    if (active().built && note != 0 && (note >> 8) == processCalls.load(std::memory_order_relaxed))
+        changeAtOnce(static_cast<int>(note & 0xff) - 1);
+
+    processCalls.fetch_add(1);
 
     if (buffer.getNumSamples() == 0 || !active().built)
         return;
@@ -508,8 +565,13 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
     if (blockSeconds > longestBlockSeconds.load(std::memory_order_relaxed))
         longestBlockSeconds.store(blockSeconds);
 
-    if (!running)
-        commitOversampling();
+    if (!running && !handoff.active())
+    {
+        if (firstBlock) // nothing in the filters yet that could be missed
+            changeAtOnce(wantedPipeline());
+        else
+            startHandoff(wantedPipeline());
+    }
 
     const float target = bypassed ? 1.0f : 0.0f;
     if (firstBlock)
@@ -546,9 +608,13 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
 
     float maxGainReduction = 0.0f;
 
-    for (int start = 0; start < buffer.getNumSamples(); start += maxChunkSize)
+    for (int start = 0, numSamples = 0; start < buffer.getNumSamples(); start += numSamples)
     {
-        const int numSamples = std::min(maxChunkSize, buffer.getNumSamples() - start);
+        numSamples = std::min(maxChunkSize, buffer.getNumSamples() - start);
+
+        if (handoff.active())
+            numSamples = std::min(numSamples, handoff.untilNextStage());
+
         std::array<float*, 2> main{};
         std::array<const float*, 2> sidechain{};
 
@@ -560,6 +626,7 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
                 buffer.getReadPointer(sidechainFirst + ch, start);
 
         processChunk(main.data(), numMain, sidechain.data(), numSidechain, numSamples);
+        advanceHandoff(numSamples);
 
         if (bypassed)
             continue;
@@ -619,6 +686,10 @@ void EburklangOptoAudioProcessor::processChunk(float* const* main, int numMain,
     fillRamp(unitSpread, spreadRamp.data(), n);
     fillRamp(mix, mixRamp.data(), n);
     fillRamp(trimGain, trimRamp.data(), n);
+    matching = levelMatchAmount.isSmoothing() || levelMatchAmount.getTargetValue() > 0.0;
+    bypassing = bypassAmount.isSmoothing() || bypassAmount.getTargetValue() > 0.0f;
+    fillRamp(levelMatchAmount, matchRamp.data(), n);
+    fillRamp(bypassAmount, bypassRamp.data(), n);
 
     // A non-finite input sample would stay in the delay lines and the oversamplers' and models'
     // filter states, so it becomes 0 before anything else sees it.
@@ -652,11 +723,8 @@ void EburklangOptoAudioProcessor::processChunk(float* const* main, int numMain,
             key[i] = std::isfinite(sidechain[ch][i]) ? sidechain[ch][i] : 0.0f;
     }
 
-    const int latencySamples = active().latency;
-    // A single raw, latency-matched reference for bypass and both power trackers.
     for (int ch = 0; ch < numMain; ++ch)
-        bypassDelay[static_cast<std::size_t>(ch)].process(main[ch], raw.getWritePointer(ch),
-                                                          numSamples);
+        bypassDelay[static_cast<std::size_t>(ch)].write(main[ch], numSamples);
 
     // Stereo Mode: from here to the decode below the channels are L/R, M/S or mono sum and side.
     // The external key goes through the same matrix, so in M/S the mid is keyed by the key's mid.
@@ -678,14 +746,60 @@ void EburklangOptoAudioProcessor::processChunk(float* const* main, int numMain,
 
     for (int ch = 0; ch < numMain; ++ch)
     {
-        auto* driven = wet.getWritePointer(ch);
-        FVO::multiply(driven, main[ch], driveRamp.data(), numSamples);
-        dryDelay[static_cast<std::size_t>(ch)].process(driven, dry.getWritePointer(ch), numSamples);
+        FVO::multiply(driven.getWritePointer(ch), main[ch], driveRamp.data(), numSamples);
+        dryDelay[static_cast<std::size_t>(ch)].write(driven.getReadPointer(ch), numSamples);
     }
-    processPipeline(numMain, numKey, numSamples);
 
-    const bool bypassed = bypassAmount.getTargetValue() > 0.5f;
+    // The input is taken; from here `main` is the output. The next pipeline goes first, so that the
+    // meters, the history and the scope get the one that is heard.
+    const bool both = handoff.active() && handoff.both();
+
+    if (both)
+        render(pipelines[static_cast<std::size_t>(handoff.next)], other.getArrayOfWritePointers(),
+               numMain, numKey, numSamples, matrix);
+
+    render(active(), main, numMain, numKey, numSamples, matrix);
+
+    if (handoff.active())
+    {
+        // How far a slide has come, 0 to 1. It starts a moment late, when the delay's line is full,
+        // and ends a moment early.
+        const auto slid = [&](int begin, int i)
+        {
+            constexpr int margin = 8;
+            return std::clamp(static_cast<double>(handoff.position + i - begin - margin) /
+                                  std::max(1, handoff.slide - 2 * margin),
+                              0.0, 1.0);
+        };
+        const int faded = handoff.warm + handoff.fade;
+
+        for (int ch = 0; ch < numMain; ++ch)
+        {
+            auto& present = presentSlide[static_cast<std::size_t>(ch)];
+            auto& next = nextSlide[static_cast<std::size_t>(ch)];
+            const float* ahead = other.getReadPointer(ch);
+
+            for (int i = 0; i < numSamples; ++i)
+            {
+                if (!both)
+                {
+                    main[ch][i] = next.process(main[ch][i], -handoff.later * (1.0 - slid(faded, i)));
+                    continue;
+                }
+
+                const float a = present.process(main[ch][i], std::max(0, handoff.later) * slid(0, i));
+                const float b = next.process(ahead[i], std::max(0, -handoff.later));
+                const int into = handoff.position + i - handoff.warm;
+                main[ch][i] = into <= 0 ? a
+                                        : std::lerp(a, b, static_cast<float>(into) /
+                                                              static_cast<float>(handoff.fade));
+            }
+        }
+    }
+
     // The gain-reduction history: the heard pipeline's GR, the raw input's peak.
+    const bool bypassed = bypassAmount.getTargetValue() > 0.5f;
+
     for (int i = 0; i < numSamples; ++i)
     {
         const auto j = static_cast<std::size_t>(i);
@@ -694,43 +808,64 @@ void EburklangOptoAudioProcessor::processChunk(float* const* main, int numMain,
     }
 
     if (analyse)
-    {
-        // The scope is taken before Mix, Output Trim and Level Match.
-        for (int ch = 0; ch < numMain; ++ch)
-            FVO::subtract(cleanBuffer.getWritePointer(ch), wet.getReadPointer(ch),
-                          residualBuffer.getReadPointer(ch), numSamples);
+        recordScope(numMain, numSamples, matrix);
 
-        if (matrix)
-            for (auto* buffer : {&cleanBuffer, &residualBuffer})
-            {
-                float* a = buffer->getWritePointer(0);
-                float* b = buffer->getWritePointer(1);
+    for (int ch = 0; ch < numMain; ++ch)
+        outputVu[static_cast<std::size_t>(ch)].process(main[ch], numSamples);
+}
 
-                for (int i = 0; i < numSamples; ++i)
-                    stereo.decode(a[i], b[i], numSamples - 1 - i + latencySamples);
-            }
+void EburklangOptoAudioProcessor::recordScope(int numMain, int numSamples, bool matrix) noexcept
+{
+    // Taken before Mix, Output Trim and Level Match.
+    const bool bypassed = bypassAmount.getTargetValue() > 0.5f;
 
-        const float k = 1.0f / static_cast<float>(numMain);
+    for (int ch = 0; ch < numMain; ++ch)
+        FVO::subtract(cleanBuffer.getWritePointer(ch), wet.getReadPointer(ch),
+                      residualBuffer.getReadPointer(ch), numSamples);
 
-        for (int i = 0; i < numSamples; ++i)
+    if (matrix)
+        for (auto* buffer : {&cleanBuffer, &residualBuffer})
         {
-            float clean = 0.0f, added = 0.0f;
+            float* a = buffer->getWritePointer(0);
+            float* b = buffer->getWritePointer(1);
 
-            for (int ch = 0; ch < numMain; ++ch)
-            {
-                clean += (bypassed ? raw : cleanBuffer).getReadPointer(ch)[i];
-                if (!bypassed)
-                    added += residualBuffer.getReadPointer(ch)[i];
-            }
-
-            scope.push(clean * k, added * k);
+            for (int i = 0; i < numSamples; ++i)
+                stereo.decode(a[i], b[i], numSamples - 1 - i + active().latency);
         }
+
+    const float k = 1.0f / static_cast<float>(numMain);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        float clean = 0.0f, added = 0.0f;
+
+        for (int ch = 0; ch < numMain; ++ch)
+        {
+            clean += (bypassed ? raw : cleanBuffer).getReadPointer(ch)[i];
+            if (!bypassed)
+                added += residualBuffer.getReadPointer(ch)[i];
+        }
+
+        scope.push(clean * k, added * k);
     }
+}
+
+void EburklangOptoAudioProcessor::render(Pipeline& pipeline, float* const* outputs, int numMain, int numKey,
+                                         int numSamples, bool matrix) noexcept
+{
+    // A single raw, latency-matched reference for bypass and both power trackers.
+    for (int ch = 0; ch < numMain; ++ch)
+    {
+        bypassDelay[static_cast<std::size_t>(ch)].read(raw.getWritePointer(ch), pipeline.latency);
+        dryDelay[static_cast<std::size_t>(ch)].read(dry.getWritePointer(ch), pipeline.latency);
+    }
+
+    processPipeline(pipeline, numMain, numKey, numSamples);
 
     // Mix at the driven level, then trim and decode at the input sample's matrix.
     for (int ch = 0; ch < numMain; ++ch)
     {
-        float* out = main[ch];
+        float* out = outputs[ch];
         FVO::subtract(out, wet.getReadPointer(ch), dry.getReadPointer(ch), numSamples);
         FVO::multiply(out, mixRamp.data(), numSamples);
         FVO::add(out, dry.getReadPointer(ch), numSamples);
@@ -739,62 +874,55 @@ void EburklangOptoAudioProcessor::processChunk(float* const* main, int numMain,
 
     if (matrix)
         for (int i = 0; i < numSamples; ++i)
-            stereo.decode(main[0][i], main[1][i], numSamples - 1 - i + latencySamples);
+            stereo.decode(outputs[0][i], outputs[1][i], numSamples - 1 - i + pipeline.latency);
 
     // Never hand non-finite samples to the host (last line of defence).
     for (int ch = 0; ch < numMain; ++ch)
-        if (!allFinite(main[ch], numSamples))
+        if (!allFinite(outputs[ch], numSamples))
             for (int c = 0; c < numMain; ++c)
-                FVO::clear(main[c], numSamples);
+                FVO::clear(outputs[c], numSamples);
 
-    // Keep tracking even through bypass. Only the final output follows bypassAmount.
-    const bool matching = levelMatchAmount.isSmoothing() || levelMatchAmount.getTargetValue() > 0.0;
-    const bool bypassing = bypassAmount.isSmoothing() || bypassAmount.getTargetValue() > 0.0f;
-
+    // Keep tracking even through bypass. Only the final output follows bypassRamp.
     for (int i = 0; i < numSamples; ++i)
     {
         double inPower = 0.0, outPower = 0.0;
         for (int ch = 0; ch < numMain; ++ch)
         {
-            const double in = raw.getSample(ch, i), out = main[ch][i];
+            const double in = raw.getSample(ch, i), out = outputs[ch][i];
             inPower += in * in;
             outPower += out * out;
         }
 
-        levelMatcher.follow(inPower / numMain, outPower / numMain);
+        pipeline.levelMatcher.follow(inPower / numMain, outPower / numMain);
 
         // With both off the output is already in place.
         if (!matching && !bypassing)
             continue;
 
-        const double gain = levelMatcher.getGain();
-        const auto factor =
-            static_cast<float>(1.0 + levelMatchAmount.getNextValue() * (gain - 1.0));
-        const float bypass = bypassAmount.getNextValue();
+        const auto j = static_cast<std::size_t>(i);
+        const double gain = pipeline.levelMatcher.getGain();
+        const auto factor = static_cast<float>(1.0 + matchRamp[j] * (gain - 1.0));
 
         for (int ch = 0; ch < numMain; ++ch)
         {
-            const float processed = main[ch][i] * factor;
-            const float output = std::lerp(processed, raw.getSample(ch, i), bypass);
-            main[ch][i] = std::isfinite(output) ? output : 0.0f;
+            const float processed = outputs[ch][i] * factor;
+            const float output = std::lerp(processed, raw.getSample(ch, i), bypassRamp[j]);
+            outputs[ch][i] = std::isfinite(output) ? output : 0.0f;
         }
     }
 
-    levelMatcher.flushDenormals();
-
-    for (int ch = 0; ch < numMain; ++ch)
-        outputVu[static_cast<std::size_t>(ch)].process(main[ch], numSamples);
+    pipeline.levelMatcher.flushDenormals();
 }
 
-void EburklangOptoAudioProcessor::processPipeline(int numMain, int numKey, int numSamples) noexcept
+void EburklangOptoAudioProcessor::processPipeline(Pipeline& pipeline, int numMain, int numKey,
+                                                  int numSamples) noexcept
 {
-    auto& pipeline = active();
     const int factor = 1 << pipeline.factorLog2;
     const bool external = numKey > 0;
     const int numDetectors = external ? numKey : numMain;
 
     for (int ch = 0; ch < numMain; ++ch)
-        pipeline.main.up(ch, wet.getReadPointer(ch), numSamples);
+        pipeline.main.up(ch, driven.getReadPointer(ch), numSamples);
 
     for (int ch = 0; ch < numKey; ++ch)
         pipeline.key.up(ch, keyScratch.getReadPointer(ch), numSamples);

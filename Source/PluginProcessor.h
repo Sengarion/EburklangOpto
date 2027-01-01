@@ -9,6 +9,7 @@
 #include "dsp/ControlPath.h"
 #include "dsp/HalfBandOversampler.h"
 #include "dsp/LevelMatch.h"
+#include "dsp/SlidingDelay.h"
 #include "dsp/StereoMatrix.h"
 #include "dsp/UnitVariations.h"
 #include "dsp/VUMeterBallistics.h"
@@ -41,11 +42,14 @@
 
     Oversampling Off / 2x / 4x / 8x: every factor within the 384 kHz cap is built in
     prepareToPlay(). A new choice waits while the plugin processes audio for a playing transport
-    (or an offline render) and is committed when it doesn't: on the audio thread at the start of
-    a block while the transport is stopped, or on the message thread once the host has stopped
-    calling process. The envelope carries over; the new latency is reported from the message
-    thread. A host that gives no transport never says that it has stopped, so there the message
-    thread asks for a restart and prepareToPlay() switches.
+    (or an offline render). With the transport stopped it is carried out while sound goes on, since
+    an input may be monitored live (see Handoff). Once the host has stopped calling process, the
+    message thread leaves a note and the next block starts on the new factor. The envelope carries
+    over either way; the new latency is reported from the message thread. A host that gives no
+    transport never says that it has stopped, so there the message thread asks for a restart and
+    prepareToPlay() switches.
+
+    Only the audio thread touches the pipelines after prepareToPlay(), so neither side ever waits.
 
     Units: each instance draws two of dsp::UnitVariations' 25 units when it is created, one per
     channel, and saves their numbers with its state. Tolerance scales how far they differ from the
@@ -149,15 +153,19 @@ public:
     /** The base rate prepareToPlay() was given (0 before it). */
     double getPreparedSampleRate() const noexcept { return preparedSampleRate.load(); }
 
-    /** The pipeline now processing (0...3). */
-    int getActivePipeline() const noexcept { return activePipeline.load(); }
+    /** The pipeline that is heard (0...3), or that the next block will start on. During a change it
+        is the former one until the change is complete. */
+    int getActivePipeline() const noexcept;
+
+    /** From the change of the setting to its end, with a stopped transport: at most the sum. */
+    static constexpr double warmSeconds = 0.2, fadeSeconds = 0.02, slideSeconds = 0.2;
 
     /** True while the oversampling choice differs from the pipeline processing. */
     bool isOversamplingPending() const noexcept;
 
     /** Message thread, 20 Hz from the timer (public for tests): reports the active pipeline's
-        latency and, once the host has stopped calling process, commits a pending oversampling
-        choice itself. See idleTicksToCommit(). Asks a host without a transport for a restart. */
+        latency and, once the host has stopped calling process, leaves the next block a note to
+        start on the chosen factor. See idleTicksToCommit(). Asks a host without a transport for a restart. */
     void updateFromMessageThread();
 
     /** The analysis drawer's view, set by the editor; kept while the plugin is loaded, not saved.
@@ -192,29 +200,68 @@ private:
         bool built = false;
         eburklangopto::dsp::ControlPath control;
         eburklangopto::dsp::StereoAudioPath path; ///< both channels
+        eburklangopto::dsp::LevelMatcher levelMatcher; ///< follows this pipeline's own output
         int factorLog2 = 0;
         int latency = 0;
     };
 
+    /** Changing pipelines while sound goes on:
+        1. warmSeconds: the next pipeline starts from the present envelope and runs along unheard, so
+           its filters fill. If it is the later one, the present one's output slides back by the
+           difference.
+        2. The next one takes over the envelope once more, and the two, now in step, crossfade.
+        3. If the next one is the earlier one, its output, held back until now, slides forward.
+        Every stage is counted in samples, so block sizes make no difference. A choice made meanwhile
+        is carried out after this one. */
+    struct Handoff
+    {
+        int next = -1; ///< -1: none
+        int position = 0, warm = 1, fade = 1, slide = 1;
+        int later = 0; ///< the next pipeline's latency less the present one's
+
+        bool active() const noexcept { return next >= 0; }
+        bool both() const noexcept { return position < warm + fade; }
+        int end() const noexcept { return warm + fade + (later < 0 ? slide : 0); }
+        int untilNextStage() const noexcept
+        {
+            return (position < warm ? warm : position < warm + fade ? warm + fade : end()) - position;
+        }
+    };
+
     void timerCallback() override;
 
-    /** Ticks without a process call after which the host counts as idle. If the last block was
-        playing, the silence may only be a long block or a host working ahead in bursts: wait a
-        second and two blocks. */
+    /** Ticks without a process call after which the host counts as idle. The silence may only be a
+        long block or, if the last block was playing, a host working ahead in bursts: wait 0.1 s,
+        or a second then, and two blocks. */
     int idleTicksToCommit() const noexcept;
     static constexpr int ticksPerSecond = 20;
 
     void updateParameters() noexcept;
-    /** Switches to the pipeline the oversampling choice asks for, if it differs. Needs engineLock
-        and no audio in flight for a playing transport. Allocation-free. */
-    void commitOversampling() noexcept;
-    /** reset() without the lock (prepareToPlay() holds it). */
+    int wantedPipeline() const noexcept;
+    /** The target starts from rest, with the present envelope. Allocation-free, like all of these. */
+    void takeOver(int target) noexcept;
+    void startHandoff(int target) noexcept;
+    void changeAtOnce(int target) noexcept;
+    void advanceHandoff(int numSamples) noexcept;
+    /** Calls f(pipeline) for the one that is heard and, during a handoff, the next one. */
+    template <typename F>
+    void forEachRunning(F&& f) noexcept
+    {
+        f(active());
+        if (handoff.active() && handoff.next != current)
+            f(pipelines[static_cast<std::size_t>(handoff.next)]);
+    }
     void resetState() noexcept;
     Pipeline& active() noexcept { return pipelines[static_cast<std::size_t>(current)]; }
     void process(juce::AudioBuffer<float>& buffer, bool bypassed);
     void processChunk(float* const* main, int numMain, const float* const* sidechain,
                       int numSidechain, int numSamples) noexcept;
-    void processPipeline(int numMain, int numKey, int numSamples) noexcept;
+    /** One pipeline's whole output for this chunk, everything after the shared input stages: model,
+        Mix, Output Trim, decode, Level Match and bypass, all at its own latency. */
+    void render(Pipeline&, float* const* out, int numMain, int numKey, int numSamples, bool matrix) noexcept;
+    void processPipeline(Pipeline&, int numMain, int numKey, int numSamples) noexcept;
+    /** The scope's samples, from the pipeline rendered last. */
+    void recordScope(int numMain, int numSamples, bool matrix) noexcept;
     void setAnalysis(bool on) noexcept;
     /** Stores the VU readings (once per block, release). */
     void publishMeters(int numMain) noexcept;
@@ -244,16 +291,26 @@ private:
     int numChannels = 2;
     std::atomic<double> preparedSampleRate{0.0};
     std::atomic<int> activePipeline{2};
-    std::atomic<int> latencyToReport{0};
+    std::array<std::atomic<int>, numPipelines> latencies{};
+    Handoff handoff;
+    std::array<eburklangopto::dsp::SlidingDelay, 2> presentSlide, nextSlide;
 
-    /** Held by every process call (try-lock: the audio thread never waits) and by the message
-        thread while it commits an oversampling change for an idle host. */
+    /** Held by prepareToPlay(), against hosts that process meanwhile although they mustn't; processing
+        only tries it. Nothing else takes it. */
     juce::SpinLock engineLock;
+
+    /** The message thread's note for the next block, if no block has come since `calls`: (calls << 8) +
+        pipeline + 1. 0: none. */
+    static juce::uint64 idleNote(juce::uint32 calls, int target) noexcept
+    {
+        return (static_cast<juce::uint64>(calls) << 8) + static_cast<juce::uint64>(target) + 1;
+    }
+    std::atomic<juce::uint64> idleChange{0};
     std::atomic<juce::uint32> processCalls{0};
     std::atomic<bool> lastBlockPlaying{false}; ///< playing, offline or no transport, at the last block
     std::atomic<bool> hostHasTransport{true};  ///< at the last block
     std::atomic<double> longestBlockSeconds{0.0}; ///< prepared or seen since
-    std::atomic<bool> resetPending{false}; ///< reset() found the engine busy: the next block does it
+    std::atomic<bool> resetPending{false}; ///< reset() was called: the next block does it
     juce::uint32 lastProcessCalls = 0; ///< message thread
     int idleTicks = 0;                 ///< message thread
     int restartRequestedFor = -1;      ///< message thread: the oversampling choice, or -1
@@ -275,7 +332,6 @@ private:
 
     juce::SmoothedValue<float> bypassAmount;
     bool firstBlock = true;
-    eburklangopto::dsp::LevelMatcher levelMatcher;
 
     /** Stereo Mode: encodes the two channels (L/R, M/S or the mono sum) before everything but the
         meters, Level Match's input power and host bypass, and decodes after Output Trim. */
@@ -285,8 +341,8 @@ private:
     std::array<eburklangopto::dsp::BlockDelay, 2> dryDelay, bypassDelay;
 
     // Scratch, sized in prepareToPlay() (no allocation on the audio thread).
-    juce::AudioBuffer<float> wet, dry, raw, keyScratch;
-    std::vector<double> makeupRamp, heatRamp, spreadRamp, undriveRamp, inputPeakRamp;
+    juce::AudioBuffer<float> driven, wet, dry, raw, keyScratch, other;
+    std::vector<double> makeupRamp, heatRamp, spreadRamp, undriveRamp, inputPeakRamp, matchRamp;
     std::array<std::vector<double>, 2> gainRamp; ///< per channel, the current pipeline's
 
     // Analysis drawer.
@@ -294,7 +350,8 @@ private:
     eburklangopto::dsp::GainReductionHistory grHistory;
     juce::AudioBuffer<float> residualBuffer, cleanBuffer;
     bool analysing = false;
-    std::vector<float> driveRamp, mixRamp, trimRamp;
+    std::vector<float> driveRamp, mixRamp, trimRamp, bypassRamp;
+    bool matching = false, bypassing = false; ///< in this chunk
 
     /** Meter ballistics per channel, input and output. */
     std::array<eburklangopto::dsp::VUMeterBallistics, 2> inputVu, outputVu;
