@@ -58,6 +58,12 @@ Don't build with `-ffast-math`: the non-finite checks depend on normal floating-
   starts late and slides forward over another 0.2 seconds (`SlidingDelay`). Mix, Level Match and bypass are worked out for each
   pipeline at its own latency. The new latency is reported at the end. A choice made meanwhile waits for its turn. There is no extra
   latency before or after.
+- An offline render runs on one factor from start to end, the one whose latency the host was last told, and reports no latency: a host
+  may restart the plugin for that, in the middle of the file. A change that was still going on is undone and carried out after the
+  render. CLAP hosts may load a project's state after preparing the plugin; before the first block, the state's factor therefore
+  applies and is reported at once (`TransitionTests`, `OfflineRenderTest`).
+- `tools/hosts/reaper_check.py` checks the finished plugins inside REAPER on macOS (offline renders, reopened projects, automation,
+  bypass, sample rates), with REAPER settings of its own.
 - If the host stops calling, the next block starts on the new factor at once. It counts as stopped after two of its longest blocks and
   0.1 seconds more, or a whole second more when the last block was still playing: a host that works ahead can be quiet for a while in
   the middle of playback.

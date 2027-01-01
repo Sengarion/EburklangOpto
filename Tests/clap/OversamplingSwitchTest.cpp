@@ -20,14 +20,6 @@ namespace
 constexpr double off = 0.0, fourTimes = 2.0; // the Oversampling choices
 constexpr int offLatency = 0, fourTimesLatency = 61;
 
-std::string list(const std::vector<int>& positions)
-{
-    std::string text = "impulses out at:";
-    for (const int p : positions)
-        text += " " + std::to_string(p);
-    return positions.empty() ? text + " none" : text;
-}
-
 /** An impulse on the last sample of block A, the change, then block B before the main thread runs. */
 void checkSwitch(const clap_plugin_factory_t* factory, Transport transport, double from, double to,
                  double mix)

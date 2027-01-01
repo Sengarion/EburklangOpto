@@ -55,10 +55,16 @@ struct Host
 
     void choose(int choice) { set("oversampling", static_cast<float>(choice)); }
 
+    void prepare()
+    {
+        p.prepareToPlay(rate, block);
+        prepared = true;
+    }
+
     void run(double seconds)
     {
-        if (made == 0)
-            p.prepareToPlay(rate, block);
+        if (!prepared)
+            prepare();
 
         juce::MidiBuffer midi;
 
@@ -91,7 +97,7 @@ struct Host
     eburklangopto::test::TestPlayHead transport; // stopped
     double rate;
     int block, made = 0, sinceTick = 0;
-    bool bypassed = false;
+    bool bypassed = false, prepared = false;
     std::function<float(int, int)> signal;
     std::vector<float> out[2];
     std::vector<float> reduction;
@@ -519,4 +525,111 @@ TEST_CASE("The gain reduction takes the same course at every sample rate, and ev
             REQUIRE_THAT(courses[c][i], WithinAbs(courses[1][i], i >= 60 && i < 65 ? 6.0 : 0.8));
         }
     }
+}
+
+TEST_CASE("An offline render runs on one engine from start to end, at the latency the host was told", "[transition]")
+{
+    // A host that restarts the plugin when a new latency is reported would do so in the middle of the render.
+    const int from = GENERATE(0, 1, 2, 3), to = GENERATE(0, 1, 2, 3);
+    // Between the choice and the render: before the first block, warming up, crossfading, sliding, over.
+    const double wait = GENERATE(0.0, 0.1, 0.21, 0.3, 0.5);
+    const bool reset = GENERATE(false, true); // some hosts reset the plugin before a render
+
+    if (from == to)
+        return;
+
+    CAPTURE(from, to, wait, reset);
+    Host host(from, 48000.0, 256), before(from, 48000.0, 256), after(to, 48000.0, 256);
+
+    for (auto* one : {&host, &before, &after})
+    {
+        one->set("threshold", -20.0f);
+        one->signal = sine(700.0, 0.4);
+        one->prepare();
+
+        if (wait > 0.0)
+            one->run(0.5); // sound is going on; otherwise the choice comes before the first block
+    }
+
+    host.choose(to);
+
+    for (auto* one : {&host, &before, &after})
+    {
+        one->run(std::max(wait, 0.02)); // stopped, and too short for the message thread to report a change made at once
+        one->p.setNonRealtime(true);
+        one->transport.playing = true;
+        if (reset)
+            one->p.reset();
+    }
+
+    const int told = host.p.getLatencySamples();
+    const Host& steady = told == latencies[from] ? before : after; // a change may be over and reported
+    REQUIRE(told == steady.p.getLatencySamples());
+    CHECK((wait >= 0.3 || &steady == &before));
+    const auto start = host.out[0].size();
+
+    for (int i = 0; i < 20; ++i)
+    {
+        for (auto* one : {&host, &before, &after})
+            one->run(0.05);
+
+        CHECK(host.p.getLatencySamples() == told);
+        CHECK(host.p.getActivePipeline() == steady.p.getActivePipeline());
+    }
+
+    // No jump and no other delay: 4 samples would be -13 dB. The filters fill during the first 1024.
+    double worst = 0.0;
+    for (std::size_t i = start + 1024; i < host.out[0].size(); ++i)
+        worst = std::max(worst, std::abs(static_cast<double>(host.out[0][i]) - static_cast<double>(steady.out[0][i])));
+    CHECK(db(worst / 0.4) < -50.0);
+
+    // Once it is over, the choice is carried out and reported.
+    host.p.setNonRealtime(false);
+    host.transport.playing = false;
+    host.run(0.8);
+    CHECK(host.p.getActivePipeline() == to);
+    CHECK(host.p.getLatencySamples() == latencies[to]);
+}
+
+TEST_CASE("A state loaded before the first block takes effect and reports its latency at once", "[transition][state]")
+{
+    const int from = GENERATE(0, 1, 2, 3), to = GENERATE(0, 1, 2, 3);
+    const bool offlineFirst = GENERATE(false, true); // the host may announce the render before or after the state
+    CAPTURE(from, to, offlineFirst);
+    juce::MemoryBlock saved;
+    Host(to).p.getStateInformation(saved);
+
+    Host host(from);
+    host.set("mix", 0.0f);
+    host.signal = [](int, int i) { return i == 1000 ? 0.1f : 0.0f; };
+    host.prepare();
+    REQUIRE(host.p.getLatencySamples() == latencies[from]);
+    host.p.setNonRealtime(offlineFirst);
+    REQUIRE(host.p.restoreState(saved.getData(), static_cast<int>(saved.getSize())));
+    CHECK(host.p.getLatencySamples() == latencies[to]);
+    CHECK_FALSE(host.p.isOversamplingPending());
+
+    host.set("mix", 0.0f); // the dry path is a whole-sample delay
+    host.p.setNonRealtime(true); // the render starts right away
+    host.transport.playing = true;
+    host.run(0.2);
+    CHECK(host.p.getActivePipeline() == to);
+    CHECK(host.p.getLatencySamples() == latencies[to]);
+    const auto& out = host.out[0];
+    CHECK(std::distance(out.begin(), std::max_element(out.begin(), out.end())) == 1000 + latencies[to]);
+}
+
+TEST_CASE("A state loaded while blocks are coming waits like any other choice", "[transition][state]")
+{
+    juce::MemoryBlock saved;
+    Host(3).p.getStateInformation(saved);
+    Host host(1);
+    host.signal = sine(700.0, 0.4);
+    host.transport.playing = true;
+    host.run(0.2);
+    REQUIRE(host.p.restoreState(saved.getData(), static_cast<int>(saved.getSize())));
+    host.run(0.2);
+    CHECK(host.p.getLatencySamples() == latencies[1]);
+    CHECK(host.p.getActivePipeline() == 1);
+    CHECK(host.p.isOversamplingPending());
 }

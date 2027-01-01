@@ -47,7 +47,8 @@
     message thread leaves a note and the next block starts on the new factor. The envelope carries
     over either way; the new latency is reported from the message thread. A host that gives no
     transport never says that it has stopped, so there the message thread asks for a restart and
-    prepareToPlay() switches.
+    prepareToPlay() switches. An offline render runs on one factor from start to end, the one whose
+    latency the host knows.
 
     Only the audio thread touches the pipelines after prepareToPlay(), so neither side ever waits.
 
@@ -243,6 +244,8 @@ private:
     void startHandoff(int target) noexcept;
     void changeAtOnce(int target) noexcept;
     void advanceHandoff(int numSamples) noexcept;
+    int pipelineTold() const noexcept; ///< the pipeline with the latency the host was last told
+    void tellLatency(int samples);
     /** Calls f(pipeline) for the one that is heard and, during a handoff, the next one. */
     template <typename F>
     void forEachRunning(F&& f) noexcept
@@ -306,7 +309,8 @@ private:
         return (static_cast<juce::uint64>(calls) << 8) + static_cast<juce::uint64>(target) + 1;
     }
     std::atomic<juce::uint64> idleChange{0};
-    std::atomic<juce::uint32> processCalls{0};
+    std::atomic<juce::uint32> processCalls{0}, callsAtPrepare{0};
+    std::atomic<int> toldLatency{0};
     std::atomic<bool> lastBlockPlaying{false}; ///< playing, offline or no transport, at the last block
     std::atomic<bool> hostHasTransport{true};  ///< at the last block
     std::atomic<double> longestBlockSeconds{0.0}; ///< prepared or seen since

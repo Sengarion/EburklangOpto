@@ -11,6 +11,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -33,6 +34,14 @@ inline void check(bool ok, const std::string& what)
     std::printf("  %s %s\n", ok ? "ok    " : "FAILED", what.c_str());
 }
 
+inline std::string list(const std::vector<int>& positions)
+{
+    std::string text = "impulses out at:";
+    for (const int p : positions)
+        text += " " + std::to_string(p);
+    return positions.empty() ? text + " none" : text;
+}
+
 /** The host side; one plugin at a time. */
 struct HostState
 {
@@ -41,12 +50,23 @@ struct HostState
 };
 inline HostState hostState;
 
+/** Most hosts can say which thread they are on; a plugin then tells them things at once. Otherwise it
+    asks for a callback on the main thread first. Set it before the plugin is made. */
+inline bool hostKnowsThreads = false;
+inline bool processing = false;
+inline const clap_host_thread_check_t hostThreads{[](const clap_host_t*) { return !processing; },
+                                                  [](const clap_host_t*) { return processing; }};
+
 inline const clap_host_latency_t hostLatency{[](const clap_host_t*) { ++hostState.latencyChanges; }};
 
 inline const clap_host_t host{
     CLAP_VERSION_INIT, nullptr, "Eburklang Opto test", "", "", "1",
     [](const clap_host_t*, const char* id) -> const void*
-    { return std::strcmp(id, CLAP_EXT_LATENCY) == 0 ? &hostLatency : nullptr; },
+    {
+        if (std::strcmp(id, CLAP_EXT_LATENCY) == 0)
+            return &hostLatency;
+        return hostKnowsThreads && std::strcmp(id, CLAP_EXT_THREAD_CHECK) == 0 ? &hostThreads : nullptr;
+    },
     [](const clap_host_t*) { ++hostState.restartRequests; },
     [](const clap_host_t*) {},
     [](const clap_host_t*) { hostState.callbackRequested = true; }};
@@ -70,6 +90,8 @@ public:
 
         params = extension<clap_plugin_params_t>(CLAP_EXT_PARAMS);
         latencyExtension = extension<clap_plugin_latency_t>(CLAP_EXT_LATENCY);
+        state = extension<clap_plugin_state_t>(CLAP_EXT_STATE);
+        render = extension<clap_plugin_render_t>(CLAP_EXT_RENDER);
         inputs = extension<clap_plugin_audio_ports_t>(CLAP_EXT_AUDIO_PORTS)->count(plugin, true);
         hostState = {};
     }
@@ -86,12 +108,20 @@ public:
     void activate()
     {
         plugin->activate(plugin, 48000.0, 1, blockSize);
+        processing = true;
         plugin->start_processing(plugin);
+        processing = false;
+        active = true;
     }
 
     void deactivate()
     {
+        if (!std::exchange(active, false))
+            return;
+
+        processing = true;
         plugin->stop_processing(plugin);
+        processing = false;
         plugin->deactivate(plugin);
     }
 
@@ -126,6 +156,37 @@ public:
         params->flush(plugin, &in, &ignoreEvents);
     }
 
+    void setOffline(bool offline) { render->set(plugin, offline ? CLAP_RENDER_OFFLINE : CLAP_RENDER_REALTIME); }
+
+    std::vector<char> save() const
+    {
+        std::vector<char> data;
+        const clap_ostream_t stream{&data, [](const clap_ostream_t* s, const void* from, std::uint64_t size)
+                                    {
+                                        const auto* bytes = static_cast<const char*>(from);
+                                        auto& to = *static_cast<std::vector<char>*>(s->ctx);
+                                        to.insert(to.end(), bytes, bytes + size);
+                                        return static_cast<std::int64_t>(size);
+                                    }};
+        if (!state->save(plugin, &stream))
+            throw std::runtime_error("the plugin doesn't save its state");
+        return data;
+    }
+
+    bool load(const std::vector<char>& data)
+    {
+        std::pair<const std::vector<char>*, std::size_t> source{&data, 0};
+        const clap_istream_t stream{&source, [](const clap_istream_t* s, void* to, std::uint64_t size)
+                                    {
+                                        auto& [bytes, at] = *static_cast<decltype(source)*>(s->ctx);
+                                        const auto count = std::min(static_cast<std::size_t>(size), bytes->size() - at);
+                                        std::memcpy(to, bytes->data() + at, count);
+                                        at += count;
+                                        return static_cast<std::int64_t>(count);
+                                    }};
+        return state->load(plugin, &stream);
+    }
+
     /** One block of silence, or with an impulse at this sample. */
     void process(Transport transport, int impulse = -1)
     {
@@ -156,7 +217,9 @@ public:
                                    ins,     outs,
                                    inputs,  1,
                                    &inEvents, &ignoreEvents};
+        processing = true;
         plugin->process(plugin, &block);
+        processing = false;
         time += static_cast<std::int64_t>(frames);
         output.insert(output.end(), left.begin(), left.end());
     }
@@ -165,7 +228,12 @@ public:
     void runMainThread()
     {
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.15, false);
+        answerCallback();
+    }
 
+    /** The callback the plugin asked for, if it did. */
+    void answerCallback()
+    {
         if (std::exchange(hostState.callbackRequested, false))
             plugin->on_main_thread(plugin);
     }
@@ -212,8 +280,11 @@ private:
     const clap_plugin_t* plugin;
     const clap_plugin_params_t* params = nullptr;
     const clap_plugin_latency_t* latencyExtension = nullptr;
+    const clap_plugin_state_t* state = nullptr;
+    const clap_plugin_render_t* render = nullptr;
     std::uint32_t inputs = 1;
     std::int64_t time = 0;
+    bool active = false;
     std::vector<float> output;
 };
 

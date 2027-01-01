@@ -253,10 +253,11 @@ void EburklangOptoAudioProcessor::prepareToPlay(double sampleRate, int maximumBl
 
         resetState();
         idleChange.store(0);
+        callsAtPrepare.store(processCalls.load());
     }
 
     // Outside the lock: the host may call back into the processor from this notification.
-    setLatencySamples(latency);
+    tellLatency(latency);
     preparedSampleRate.store(sampleRate);
 }
 
@@ -360,6 +361,15 @@ void EburklangOptoAudioProcessor::changeAtOnce(int target) noexcept
     activePipeline.store(current);
 }
 
+int EburklangOptoAudioProcessor::pipelineTold() const noexcept
+{
+    for (std::size_t index = 0; index < pipelines.size(); ++index)
+        if (pipelines[index].built && pipelines[index].latency == toldLatency.load())
+            return static_cast<int>(index);
+
+    return current;
+}
+
 void EburklangOptoAudioProcessor::advanceHandoff(int numSamples) noexcept
 {
     if (!handoff.active())
@@ -445,11 +455,18 @@ void EburklangOptoAudioProcessor::updateFromMessageThread()
         updateHostDisplay(ChangeDetails().withLatencyChanged(true));
     }
 
-    // JUCE passes a changed latency on: VST3 kLatencyChanged, CLAP request_restart.
+    // JUCE passes a changed latency on: VST3 kLatencyChanged, CLAP request_restart. Never during a
+    // render: the host may restart the plugin for it, in the middle of the file.
     const int latency = latencies[static_cast<std::size_t>(getActivePipeline())].load();
 
-    if (preparedSampleRate.load() > 0.0 && latency != getLatencySamples())
-        setLatencySamples(latency);
+    if (preparedSampleRate.load() > 0.0 && !isNonRealtime() && latency != getLatencySamples())
+        tellLatency(latency);
+}
+
+void EburklangOptoAudioProcessor::tellLatency(int samples)
+{
+    toldLatency.store(samples);
+    setLatencySamples(samples);
 }
 
 //==============================================================================
@@ -564,6 +581,11 @@ void EburklangOptoAudioProcessor::process(juce::AudioBuffer<float>& buffer, bool
     const double blockSeconds = buffer.getNumSamples() / pipelineRate;
     if (blockSeconds > longestBlockSeconds.load(std::memory_order_relaxed))
         longestBlockSeconds.store(blockSeconds);
+
+    // A render keeps to the latency the host knows: no change goes on, and one that wasn't reported
+    // yet is undone. The choice is carried out after the render.
+    if (isNonRealtime() && (handoff.active() || pipelineTold() != current))
+        changeAtOnce(pipelineTold());
 
     if (!running && !handoff.active())
     {
@@ -1117,6 +1139,17 @@ bool EburklangOptoAudioProcessor::restoreState(const void* data, int sizeInBytes
 
     // The CLAP wrapper turns this into params.rescan(CLAP_PARAM_RESCAN_VALUES).
     updateHostDisplay(juce::AudioProcessorListener::ChangeDetails{}.withProgramChanged(true));
+
+    // CLAP hosts prepare the plugin first and load the project's state then. Before the first block
+    // nothing can be interrupted, so its oversampling needn't wait, and a render that follows has it
+    // from the start.
+    if (const auto calls = processCalls.load(); calls == callsAtPrepare.load() && isOversamplingPending())
+    {
+        idleChange.store(idleNote(calls, effectivePipeline(preparedSampleRate.load(),
+                                                           choiceIndex(oversamplingParam, numPipelines))));
+        tellLatency(latencies[static_cast<std::size_t>(getActivePipeline())].load());
+    }
+
     return true;
 }
 
